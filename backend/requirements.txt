@@ -1,0 +1,12 @@
+pywin32
+psutil
+mss
+numpy
+opencv-python-headless
+rapidocr
+onnxruntime
+fastapi
+uvicorn
+pyinstaller
+pywebview
+python-docx
