@@ -1,5 +1,7 @@
 # InstrUser_VeloSpectra
 
+使用示例视频可见：https://www.bilibili.com/video/BV1eNUbzGEFf/
+
 Windows 仪器自动化项目，当前版本 1.3.0。通过窗口截图、OCR、图像匹配和可视化框图控制仪器软件。请先在模拟仪器上核对读数和动作，并确认急停快捷键可用。新工程默认使用 Ctrl+Q。
 
 以三台仪器联动为例，可以让运动台依次移动到指定位置，确认到位后采集光谱和光斑峰值。你可以手动标注界面控件、连接框图，也可以让大模型根据截图、操作要求和[工程生成说明](create-instruser-velospectra-project/SKILL.md)生成 JSON，再用桌面程序检查并运行。
