@@ -1,0 +1,256 @@
+{
+  "instruments": [
+    {
+      "key": "magnet",
+      "name": "MagCtrl 模拟磁场控制器",
+      "pages": [
+        {
+          "key": "magHome",
+          "image": "magnet.png",
+          "labels": [
+            [
+              18,
+              70,
+              202,
+              36
+            ],
+            [
+              32,
+              243,
+              89,
+              18
+            ]
+          ],
+          "inputs": [
+            {
+              "key": "fieldSet",
+              "name": "滑块设定 (mT)",
+              "type": "滑块",
+              "mode": "拖动",
+              "label": [
+                32,
+                243,
+                89,
+                18
+              ],
+              "box": [
+                34,
+                264,
+                430,
+                16
+              ],
+              "thumb": [
+                234,
+                265,
+                30,
+                14
+              ],
+              "scale": {
+                "ticks": [
+                  25,
+                  281,
+                  448,
+                  17
+                ]
+              }
+            },
+            {
+              "key": "drive",
+              "name": "运行模式",
+              "type": "下拉",
+              "label": [
+                33,
+                446,
+                64,
+                21
+              ],
+              "box": [
+                221,
+                448,
+                100,
+                19
+              ],
+              "trigger": [
+                324,
+                448,
+                12,
+                18
+              ],
+              "list": {
+                "image": "magnet_combo1.png",
+                "origin": [
+                  219,
+                  469
+                ],
+                "separate": true,
+                "rect": [
+                  1,
+                  1,
+                  117,
+                  56
+                ],
+                "options": [
+                  "驱动模式",
+                  "持续电流模式",
+                  "电流直设模式"
+                ]
+              }
+            },
+            {
+              "key": "polarity",
+              "name": "极性",
+              "type": "单选",
+              "label": [
+                32,
+                413,
+                42,
+                20
+              ],
+              "box": [
+                217,
+                413,
+                154,
+                24
+              ],
+              "marker": [
+                221,
+                418,
+                13,
+                13
+              ],
+              "options": "正向 (+); 反向 (−)"
+            }
+          ],
+          "outputs": [
+            {
+              "key": "amp",
+              "name": "当前电流 (A)",
+              "label": [
+                868,
+                170,
+                42,
+                24
+              ],
+              "box": [
+                860,
+                199,
+                91,
+                33
+              ]
+            },
+            {
+              "key": "volts",
+              "name": "当前电压 (V)",
+              "label": [
+                1018,
+                170,
+                42,
+                24
+              ],
+              "box": [
+                1018,
+                199,
+                84,
+                33
+              ]
+            },
+            {
+              "key": "fieldNow",
+              "name": "当前滑块设定 (mT)",
+              "readback": "fieldSet"
+            },
+            {
+              "key": "polarityNow",
+              "name": "当前极性",
+              "readback": "polarity"
+            },
+            {
+              "key": "completion",
+              "name": "扫描进度 (%)",
+              "type": "进度条",
+              "label": [
+                512,
+                335,
+                34,
+                23
+              ],
+              "box": [
+                553,
+                341,
+                556,
+                12
+              ],
+              "fill": "#6750A4",
+              "scale": {
+                "left": 0,
+                "right": 100
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "flows": {
+    "读取电流和电压": [
+      {
+        "read": "amp"
+      },
+      {
+        "read": "volts"
+      }
+    ],
+    "读取刻度、极性和进度": [
+      {
+        "readback": "fieldSet",
+        "as": "field"
+      },
+      {
+        "write": [
+          "position",
+          "$field"
+        ]
+      },
+      {
+        "readback": "polarity",
+        "as": "pol"
+      },
+      {
+        "write": [
+          "direction",
+          "$pol"
+        ]
+      },
+      {
+        "read": "completion",
+        "as": "pct"
+      },
+      {
+        "write": [
+          "donePct",
+          "$pct"
+        ]
+      }
+    ]
+  },
+  "registers": [
+    {
+      "key": "position",
+      "name": "滑块设定记录 (mT)",
+      "type": "数值",
+      "initial": 0
+    },
+    {
+      "key": "direction",
+      "name": "极性记录",
+      "type": "文本",
+      "initial": "待采样"
+    },
+    {
+      "key": "donePct",
+      "name": "扫描进度记录 (%)",
+      "type": "数值",
+      "initial": 0
+    }
+  ]
+}
