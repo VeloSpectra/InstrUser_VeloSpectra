@@ -1,0 +1,83 @@
+# Only project folders and public root documents belong in this workspace's repository.
+/*
+!/.gitignore
+!/.gitattributes
+!/.github/
+!/LICENSE
+!/README.md
+!/THIRD_PARTY_NOTICES.md
+!/InstrUser_VeloSpectra 使用说明书.md
+!/InstrUser_VeloSpectra 使用说明书.docx
+!/package.json
+!/package-lock.json
+!/backend/
+!/frontend/
+!/create-instruser-velospectra-project/
+!/docs/
+!/examples/
+!/virtual instruments/
+
+# Keep local builds, runtime state, captures and personal projects out of Git.
+/backend/*
+!/backend/velo/
+!/backend/tools/
+!/backend/tests/
+!/backend/*.ps1
+!/backend/README.md
+!/backend/requirements*.txt
+!/backend/main.py
+!/backend/InstrUser_VeloSpectra.spec
+!/backend/InstrUser_VeloSpectra.ico
+!/backend/installer.iss
+!/backend/ChineseSimplified.isl
+!/backend/version_info.txt
+/virtual instruments/*
+!/virtual instruments/README.md
+!/virtual instruments/src/
+/virtual instruments/src/icons/
+/examples/*
+!/examples/InstrUser_VeloSpectra-*-Examples.json
+/backend/tests/*.json
+!/backend/tests/contour_config.json
+!/backend/tests/curve_config.json
+!/backend/tests/demo_config.json
+!/backend/tests/monitor_config.json
+/virtual instruments/src/shots/
+/frontend/*.json
+/frontend/*.html
+!/frontend/index.html
+
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+dist/
+build/
+logs/
+webview/
+backup/
+.env*
+*.log
+*.tmp
+*.bak
+*.exe
+*.dll
+*.zip
+*.mp4
+*.pem
+*.key
+*.pfx
+*.p12
+*.sqlite*
+*.db
+*.bin
+*.har
+*.dmp
+*.user
+.vscode/
+.idea/
+Thumbs.db
+~$*

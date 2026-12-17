@@ -1,0 +1,11 @@
+{
+  "name": "instruser-velospectra-tests",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"backend/tests/test_*.cjs\""
+  },
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
