@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* 框图库、画布和属性面板 */
+#flowView{--line:#d7e2ec;--ink:#18324a;color:var(--ink);background:#f3f6fa}
+#flowView #palette{flex:0 0 clamp(158px,14vw,208px);border-right:1px solid var(--line)}
+#flowView #nodeProps{flex:0 0 clamp(290px,24vw,380px);border-left:1px solid var(--line);overflow-wrap:anywhere}
+#flowView .flowcol{min-width:0}
+#flowView .ptitle{background:#edf3f9;color:#264866;letter-spacing:.02em;padding:9px 12px}
+#flowView .ptitle.sub{font-weight:600;font-size:12px;color:#57728b;background:none;padding:12px 12px 3px}
+#flowView .flow-modes{position:sticky;top:0;z-index:2;background:white;display:flex;gap:3px;padding:9px 8px;border-bottom:1px solid var(--line)}
+.flow-modes button{flex:1;border:1px solid transparent;background:#f2f5f9;padding:6px 0;font-size:13px}
+.flow-modes button[aria-pressed=true]{color:#165aa6;background:#eaf3ff;border-color:#a8c9f5;font-weight:bold}
+#palette input[type=search]{width:calc(100% - 16px);box-sizing:border-box;margin:10px 8px 4px;padding:6px;font-size:13px}
+#palette>.hint{margin:4px 9px;line-height:1.45}
+#flowView .pitem{background:#fff;border:1px solid var(--line);border-radius:5px;overflow-wrap:anywhere;margin:5px 9px;padding:6px 9px}
+#flowView .pitem:hover{background:#f0f7ff;border-color:#80b2ed}
+.flow-objects small,.node-owner{display:block;color:#647e94;font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flow-objects small{padding-left:15px}
+.flow-tools{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;font-size:12px;padding:6px 10px;border-block:1px solid var(--line);background:white}
+.flow-tools button{font-size:12px;padding:3px 7px}
+.flow-tools button:first-of-type{margin-left:auto}
+.flow-tools button:last-child{color:#15579d;background:#f4f9ff;border:1px solid #b6d0ef}
+#flowView .nd-sum{overflow-wrap:anywhere;max-height:70px;overflow:hidden;line-height:1.45}
+#flowView .drawflow-node{box-shadow:0 2px 4px #24466312;border-color:#b7c9dc}
+#flowView .drawflow-node.selected{border-color:#2479cf;box-shadow:0 0 0 3px #187fea2e}
+#flowView .drawflow-node.flow-issue{outline:2px solid #dd6047;outline-offset:2px}
+#flowView .drawflow-node.flow-issue.selected{outline-color:#237bd5}
+#flowView .connection.dconn .main-path:not(.selected){stroke:var(--wire)}
+#flowView .connection.bad-wire .main-path{stroke-dasharray:3 3;stroke-width:4px}
+#flowView .connection.dconn .main-path.selected{stroke:#eb690e}
+#flowView #propBody{grid-template-columns:minmax(0,1fr);gap:7px;padding:12px}
+#flowView #propBody>label{margin-top:3px;color:#415b76}
+#flowView #propBody .hint{font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+#flowView #propBody :is(input,select,textarea){box-sizing:border-box;min-width:0;max-width:100%}
+#flowView #propBody .binding-card{background:#f3f8fe;border:1px solid #d5e6f7;border-radius:6px;padding:9px;display:grid;gap:5px;line-height:1.5;font-size:13px}
+.binding-card small{color:#476382;font-size:12px}
+.binding-card button{justify-self:start;padding:3px 8px;font-size:12px}
+.flow-ratio{display:grid;gap:5px}
+#flowOut{font:12px/1.55 "Microsoft YaHei UI",sans-serif;display:grid;gap:6px;overflow-wrap:anywhere}
+#flowOut button{text-align:left;white-space:normal;color:#a02e22;background:#fff6f3;border:1px solid #f3cec3;border-radius:5px;font-size:12px;padding:7px 9px}
+#flowOut button:hover{background:#ffece6}
+#flowOut button.flow-warning{color:#784800;background:#fff8e6;border-color:#eace89}
+#flowOut button.flow-warning:hover{background:#ffefc6}
+#flowOut:empty{display:none}
+
+#flowView .drawflow-node .output.error-port{background:#cc3542;border-color:#98232e;border-radius:50%}
+#flowView .error-port .plabel{color:#ae2430;background:#fff4f3;font-weight:600}
+#flowView .connection.error-wire .main-path:not(.selected){stroke:#cc3542}
+
+/* 独立的探针标记与底部数据线视图，端点几何尺寸始终保持不变。 */
+#probeTool[aria-pressed=true]{background:#134e82;color:#fff;border-color:#134e82}
+#drawflow.probing .dport{cursor:copy;outline:2px solid #3b82f680;outline-offset:2px}
+#drawflow .dport:focus-visible{outline:2px solid #163b65;outline-offset:3px}
+#drawflow .pinned>.plabel{visibility:hidden}
+.probe-chip{position:absolute;z-index:3;top:50%;transform:translateY(-50%);display:flex;align-items:center;max-width:155px;line-height:18px;font-size:11px;
+  pointer-events:none;border:1px solid var(--probe-color);background:#fff;border-radius:4px;box-shadow:0 1px 4px #15365c22;color:#10273d;white-space:nowrap;overflow:hidden}
+.input .probe-chip{right:calc(100% + 5px)}
+.output .probe-chip{left:calc(100% + 5px)}
+.probe-chip b{padding:0 4px;min-width:10px;text-align:center;background:var(--probe-color);color:white;font:600 11px/18px Consolas,monospace}
+.probe-chip span{overflow:hidden;text-overflow:ellipsis;padding:0 5px;font-variant-numeric:tabular-nums}
+.probe-chip.no-sample span{color:#637486}
+#probeDetail{pointer-events:none;position:fixed;z-index:2500;max-width:min(430px,88vw);padding:10px 13px;border-radius:6px;border:1px solid #bed0df;
+  border-left:4px solid var(--probe-color);background:#fff;color:#142f46;box-shadow:0 4px 18px #17273726;overflow-wrap:anywhere;font-size:13px}
+#probeDetail .probe-meta,#probeDetail small{display:block;color:#61758b;font-size:11px;margin-top:4px}
+#probeDetail pre{margin:8px 0;padding:6px 8px;background:#f1f6fb;color:#092f55;max-height:160px;overflow:hidden;white-space:pre-wrap;font:14px/1.5 Consolas,"Microsoft YaHei",monospace;tab-size:8}
+#probeBar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-height:32px;background:#f6f9fc;border-top:1px solid #c6d6e6;padding:0 8px}
+#probeBar button,#probeTable button{border:0;background:transparent;cursor:pointer;border-radius:0;color:#405d77;font:inherit}
+#probeBar button{padding:7px 9px;border-bottom:2px solid transparent;font-size:12px}
+#probeBar button[aria-pressed=true]{font-weight:600;color:#125da1;border-color:#1e72be;background:white}
+#probeBar label{font-size:12px;color:#47617e;margin-left:6px;white-space:nowrap}
+#probeBar input{vertical-align:middle;margin-right:5px}
+#probeFold{margin-left:auto}
+#flowView #runPanel,#probeTable{height:clamp(105px,22vh,220px);min-height:0;overflow:auto;border-top:1px solid #d6e1ed;background:#fff}
+#probeTable table{table-layout:fixed;border-spacing:0;width:100%;min-width:520px;font-size:12px}
+#probeTable th,#probeTable td{padding:4px 6px;text-align:left;border-bottom:1px solid #e4ecf3;line-height:1.5}
+#probeTable th{position:sticky;top:0;z-index:1;color:#48617a;font-weight:500;background:#eef4fa}
+#probeTable :is(th,td):first-child{text-align:center}
+#probeTable tr td:first-child{box-shadow:inset 3px 0 var(--probe-color)}
+#probeTable .probe-pin{border:1px solid #b6cad9;background:white;border-radius:4px;min-width:24px;line-height:18px;font-size:13px;padding:0 4px}
+#probeTable .probe-pin.is-pinned{background:var(--probe-color);border-color:var(--probe-color);color:white;font-weight:600}
+#probeTable .probe-node,#probeTable .probe-value{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0}
+#probeTable .probe-node:hover{text-decoration:underline;color:#0f5e9f}
+#probeTable .probe-value{font:600 13px/1.5 Consolas,"Microsoft YaHei",monospace;color:#103d64}
+#probeTable .expanded .probe-value{white-space:pre-wrap;max-height:120px;overflow:auto;overflow-wrap:anywhere;tab-size:6}
+#probeTable .pending .probe-value{color:#687c90;font-size:12px;font-weight:400}
+#probeTable .failed .probe-value{color:#b42318}
+#probeTable .chosen,#probeTable tbody tr:hover{background:#fff5d9}
+#probeTable .probe-stamp{font:12px Consolas,monospace;color:#637b93}
+#probeEmpty{padding:18px;text-align:center}
+#flowView .connection.dconn.probe-wire .main-path{stroke:#dc6912;stroke-width:5px}
+#flowView #propBody .const-lock{color:#795114;background:#fff6dd;border-radius:4px;padding:7px 9px;font-size:12px}
+#flowView #propBody.constant-properties input[aria-invalid=true]{background:#fff2ee;color:#a63720}
+#flowView #propBody.constant-properties .grid-scroll input{max-width:none}
+#flowView #propBody.constant-properties :disabled{color:#46586a;background:#eff4f8;cursor:not-allowed}
+
+/* Editing and debugging */
+#fileName.dirty:before{content:"● ";color:#ffcf76}
+#saveReminder:not([hidden]){display:flex;position:fixed;right:14px;top:60px;z-index:1200;gap:10px;align-items:center;padding:10px 14px;background:#fff8df;border:1px solid #dcac51;border-radius:7px;color:#774903;font-size:13px;box-shadow:0 4px 16px #43280021}
+.wb-bar{display:flex;align-items:center;gap:5px;padding:4px 9px 6px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);font-size:12px}
+.wb-bar button{padding:3px 8px;font-size:12px;background:white;border:1px solid #c8d6e4;color:#214567;border-radius:4px}
+.wb-bar button:hover:not(:disabled),.wb-bar button[aria-pressed=true]{background:#e5f1ff;border-color:#3681cf}
+.wb-bar button:disabled{opacity:.5;cursor:default}
+.wb-bar label{margin-left:auto;display:flex;align-items:center;gap:3px;white-space:nowrap}
+#wbCount{color:#165b9b}
+#propBody:not(.empty) + .canvas-help{display:none}
+.canvas-help{padding:0 10px 12px;color:#536b82;font-size:12px;line-height:1.8}
+#drawflow .drawflow{transform-origin:0 0}
+#drawflow.selecting,#drawflow.box-selecting,#drawflow.box-selecting *{cursor:crosshair}
+#drawflow.panning,#drawflow.panning *{cursor:grabbing!important}
+.wb-rect{box-sizing:border-box;position:absolute;z-index:500;pointer-events:none;border:1px solid #177bea;background:#3094fa22}
+#drawflow .drawflow-node.multi{outline:2px solid #268bf2;outline-offset:3px}
+#drawflow .drawflow-node.has-break .nd-head:before{content:"";display:inline-block;background:#e32837;border:2px solid white;box-shadow:0 0 0 1px #9b0e23;border-radius:50%;width:10px;height:10px;vertical-align:middle;margin:0 6px 2px 0}
+#drawflow .drawflow-node.wb-hit{outline:3px solid #dd293d;outline-offset:3px}
+#drawflow .drawflow-node.wb-step{box-shadow:0 0 0 4px #fcba38,0 0 18px #ffb22299}
+#drawflow .connection.wb-pulse .main-path{stroke:#f19a00!important;stroke-width:4.5px!important;stroke-dasharray:9 5!important;animation:wb-flow .32s linear infinite}
+@keyframes wb-flow{to{stroke-dashoffset:-28}}
+@media(prefers-reduced-motion:reduce){#drawflow .connection.wb-pulse .main-path{animation:none}}
+.wb-note{border-top:1px solid #e8e5d0;padding:4px 8px;color:#725821;background:#fff9e2;font-size:11px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;max-height:3em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.wb-comment{resize:vertical;font:inherit;box-sizing:border-box;width:100%;border:1px solid #c7d4df;border-radius:4px;padding:6px}
