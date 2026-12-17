@@ -1,0 +1,4 @@
+interface:
+  display_name: "InstrUser_VeloSpectra 仪器工程与框图"
+  short_description: "从仪器界面生成 InstrUser_VeloSpectra 工程，标定单选与刻度，编写框图并验证读数"
+  default_prompt: "使用 $create-instruser-velospectra-project 生成 InstrUser_VeloSpectra 联合实验工程，核对读数、连线和监控，按原方案诊断与复测。"
