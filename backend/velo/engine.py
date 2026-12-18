@@ -29,6 +29,7 @@ from .error_ack import ErrorEvent, acknowledge
 from .monitoring import MonitorHub, check_sampling, reading_time, HISTORY_LIMIT
 from . import data_ops, graph_samples
 from .product import user_data_dir
+from .i18n import display, english, select as localized
 from .objects import P, ObjError, WindowGone, frames_differ, num
 
 log = logging.getLogger("velo.engine")
@@ -591,7 +592,7 @@ class Engine(ConditionReader):
         if self._logfile:
             try:
                 with open(self._logfile, "a", encoding="utf-8") as f:
-                    f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [{level}] {msg}\n")
+                    f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [{level}] {display(msg)}\n")
             except OSError:
                 pass
 
@@ -2242,12 +2243,12 @@ class Engine(ConditionReader):
                 continue
             try:
                 img, _, _ = capture.grab_window(h, True)
-                shots.append((f"触发时_{inst['name']}_{t}.png", vision.png_bytes(img)))
+                shots.append((localized(f"触发时_{inst['name']}_{t}.png", f"Trigger_{inst['name']}_{t}.png"), vision.png_bytes(img)))
                 for k, p in enumerate(window.alert_popups(window.info(h))):
                     self._check()
                     pi = capture.print_window(p["hwnd"])
                     if pi is not None:
-                        shots.append((f"触发时_{inst['name']}_弹窗{k + 1}_{t}.png", vision.png_bytes(pi)))
+                        shots.append((localized(f"触发时_{inst['name']}_弹窗{k + 1}_{t}.png", f"Trigger_{inst['name']}_Dialog{k + 1}_{t}.png"), vision.png_bytes(pi)))
             except (Stopped, inputq.Aborted):
                 raise
             except Exception as e:   # noqa: BLE001  截图失败不影响处理
@@ -2259,8 +2260,8 @@ class Engine(ConditionReader):
         if not isinstance(selected, list):
             return []
         ids = {key for key in selected if isinstance(key, str)}
-        rows = [f"  {self.reg_names[k]}：{fmt(v)}" for k, v in self.regs.items() if k in ids]
-        return ["【寄存器】", *rows, ""] if rows else []
+        rows = [localized(f"  {self.reg_names[k]}：{fmt(v)}", f"  {self.reg_names[k]}: {fmt(v)}") for k, v in self.regs.items() if k in ids]
+        return [localized("【寄存器】", "[Registers]"), *rows, ""] if rows else []
 
     def _notify(self, o: dict, inst: dict, source: str, nid: str | None = None, cache=None) -> None:
         """发送一条通知：先做防刷屏判断，在界面提醒，再异步发送邮件。"""
@@ -2301,15 +2302,18 @@ class Engine(ConditionReader):
         var = {"仪器名": inst["name"], "触发时间": time.strftime("%Y-%m-%d %H:%M:%S"), "触发来源": source,
                "循环序号": f"{lp.label} 第 {lp.progress} 轮" if lp else "（不在循环中）",
                "列表值": "，".join(f"{ctx.name(k)}={v}" for k, v in cur.items()) or "（无）"}
-        fill = lambda s: re.sub(r"\{(仪器名|触发时间|触发来源|循环序号|列表值)\}", lambda m: var[m.group(1)], s or "")  # noqa: E731
-        subject = fill(P(o, "邮件标题") or "【InstrUser_VeloSpectra】{仪器名} 通知：{触发来源}")
-        body = [fill(P(o, "正文模板") or "仪器：{仪器名}\n时间：{触发时间}\n来源：{触发来源}\n{循环序号}  {列表值}"), ""]
+        var.update(instrument=inst["name"], time=var["触发时间"], trigger=english(source),
+                   iteration=f"{english(lp.label)} {lp.progress}" if lp else "(outside loop)",
+                   value=", ".join(f"{ctx.name(k)}={v}" for k, v in cur.items()) or "(none)")
+        fill = lambda s: re.sub(r"\{(instrument|time|trigger|iteration|value|仪器名|触发时间|触发来源|循环序号|列表值)\}", lambda m: var[m.group(1)], s or "")  # noqa: E731
+        subject = fill(P(o, "邮件标题") or localized("【InstrUser_VeloSpectra】{仪器名} 通知：{触发来源}", "[InstrUser_VeloSpectra] {instrument} | {trigger}"))
+        body = [fill(P(o, "正文模板") or localized("仪器：{仪器名}\n时间：{触发时间}\n来源：{触发来源}\n{循环序号}  {列表值}", "Instrument: {instrument}\nTime: {time}\nTrigger: {trigger}\nIteration: {iteration}  {value}")), ""]
 
         # 输出列表：当前读数
         outs = [x for x in o.get("outList") or [] if x in ctx.objs and ctx.objs[x][2] == "output"
                 and P(ctx.objs[x][0], "形式") not in GRAPH_FORMS]
         if outs:
-            body.append("【输出读数】")
+            body.append(localized("【输出读数】", "[Output readings]"))
             for oid in outs:
                 oo, oi = ctx.get(oid, "output")
                 try:
@@ -2317,12 +2321,12 @@ class Engine(ConditionReader):
                     self._record_parameter(oid, v, "读取")
                     body.append(f"  {oi['name']} / {oo['name']}：{v:g}" if isinstance(v, float) else f"  {oi['name']} / {oo['name']}：{v}")
                 except (ObjError, WindowGone, OSError, window.win32gui.error) as e:
-                    body.append(f"  {oi['name']} / {oo['name']}：读取失败（{e}）")
+                    body.append(localized(f"  {oi['name']} / {oo['name']}：读取失败（{e}）", f"  {oi['name']} / {oo['name']}: read failed ({english(str(e))})"))
             body.append("")
         # 连进通知框的数据
         if nid is not None:
             body += self._din_lines(nid, cache)
-        body += ["【流程状态】", "  " + self.flow_status(), ""]
+        body += [localized("【流程状态】", "[Flow status]"), "  " + display(self.flow_status()), ""]
         body += self._register_lines(o)
         # 截图列表：识别成功的才附上
         atts, skipped = list((self._trigger or {}).get("shots") or []) if self.in_handler else [], []
@@ -2341,12 +2345,12 @@ class Engine(ConditionReader):
                     continue
                 atts.append((f"{k + 1:02d}_{si['name']}_{so['name']}.png", vision.png_bytes(img)))
             except (ObjError, WindowGone) as e:
-                skipped.append(f"  {si['name']} / {so['name']}：{e}")
+                skipped.append(f"  {si['name']} / {so['name']}: {display(str(e))}")
         if skipped:
-            body += ["【截图列表中跳过的项】"] + skipped + [""]
+            body += [localized("【截图列表中跳过的项】", "[Skipped screenshots]")] + skipped + [""]
         if atts:
-            body.append(f"附件：{len(atts)} 张截图")
-        body.append("\n—— 由 InstrUser_VeloSpectra 自动发送")
+            body.append(localized(f"附件：{len(atts)} 张截图", f"Screenshots attached: {len(atts)}"))
+        body.append(localized("\n—— 由 InstrUser_VeloSpectra 自动发送", "\nSent automatically by InstrUser_VeloSpectra"))
         text = "\n".join(body)
 
         return subject, text, atts, (f"（{var['循环序号']}）" if lp else "")
@@ -2358,19 +2362,21 @@ class Engine(ConditionReader):
                 continue
             v = self._din(nid, k, dc)
             ds.append(f"  {nm_}（{self._src_desc(nid, k, dc)}）：" + fmt(v))
-        return ["【数据】"] + ds + [""] if ds else []
+        return [localized("【数据】", "[Data]")] + ds + [""] if ds else []
 
     def _reply(self, d: dict, nid: str, cache=None) -> None:
         """回复邮件：发给这条邮件命令的发件人，带上流程状态和寄存器。"""
         msg, val = self._mail["msg"], self._mail["value"]
         var = {"命令": msg["subject"], "数值": fmt(val) if val is not None else "（无）", "发件人": msg["from"],
                "时间": time.strftime("%Y-%m-%d %H:%M:%S"), "原因": (self._trigger or {}).get("src", "") if self.in_handler else ""}
-        text = re.sub(r"\{(命令|数值|发件人|时间|原因)\}", lambda m: var[m.group(1)], d.get("text") or "已执行命令「{命令}」。")
-        body = [text, ""] + self._din_lines(nid, cache) + ["【流程状态】", "  " + self.flow_status(), ""]
+        var.update(command=msg["subject"], value=fmt(val) if val is not None else "(none)",
+                   sender=msg["from"], time=var["时间"], reason=english(var["原因"]))
+        text = re.sub(r"\{(command|value|sender|time|reason|命令|数值|发件人|时间|原因)\}", lambda m: var[m.group(1)], d.get("text") or localized("已执行命令「{命令}」。", "Executed {command}."))
+        body = [text, ""] + self._din_lines(nid, cache) + [localized("【流程状态】", "[Flow status]"), "  " + display(self.flow_status()), ""]
         recv = self.nodes[self._mail["nid"]]["data"]["recv"]
         notification, _ = self.ctx.get(recv, "notify")
         body += self._register_lines(notification)
-        body.append("—— 由 InstrUser_VeloSpectra 自动回复")
+        body.append(localized("—— 由 InstrUser_VeloSpectra 自动回复", "Automatic reply from InstrUser_VeloSpectra"))
         st = dict(self.ctx.settings)
         if not (st.get("smtp_host") or "").strip():
             self.say("warn", "全局设置里没有配置发送邮件的服务器，回复邮件没有发送")

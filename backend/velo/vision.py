@@ -573,6 +573,27 @@ def ocr_boxes(img: np.ndarray, upscale: float = 1.0) -> list[tuple[str, tuple[in
     return out
 
 
+
+def option_rows(boxes):
+    """Group adjacent words on the same option row. Keep the lowest confidence."""
+    rows = []
+    for word, (x, y, w, h), score in sorted(boxes, key=lambda item: item[1][0]):
+        if not word.strip():
+            continue
+        candidates = []
+        for i, (_, (a, b, width, height), _) in enumerate(rows):
+            if abs((y+h/2)-(b+height/2)) <= 0.35 * min(h, height) and -min(h,height)/2 <= x-a-width <= max(h,height):
+                candidates.append(i)
+        if len(candidates) == 1:
+            i = candidates[0]
+            name, (a,b,width,height), conf = rows[i]
+            rect = (a, min(b,y), max(a+width,x+w)-a, max(b+height,y+h)-min(b,y))
+            rows[i] = (name + " " + word.strip(), rect, min(conf,score))
+        else:
+            rows.append((word.strip(), (x,y,w,h), score))
+    return sorted(rows, key=lambda item: (item[1][1],item[1][0]))
+
+
 _NUM_FIX =str.maketrans({"O": "0", "o": "0", "D": "0", "l": "1", "I": "1", "|": "1",
                           "S": "5", "B": "8", "—": "-", "–": "-", "−": "-", "，": ",", "。": "."})
 _NUM_RE = re.compile(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?")

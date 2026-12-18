@@ -1,0 +1,256 @@
+{
+  "instruments": [
+    {
+      "key": "magnet",
+      "name": "MagCtrl Magnet Controller",
+      "pages": [
+        {
+          "key": "magHome",
+          "image": "magnet.png",
+          "labels": [
+            [
+              18,
+              70,
+              202,
+              36
+            ],
+            [
+              32,
+              242,
+              66,
+              17
+            ]
+          ],
+          "inputs": [
+            {
+              "key": "fieldSet",
+              "name": "Slider (mT)",
+              "type": "Slider",
+              "mode": "Drag",
+              "label": [
+                32,
+                242,
+                66,
+                17
+              ],
+              "box": [
+                34,
+                261,
+                430,
+                16
+              ],
+              "thumb": [
+                234,
+                262,
+                30,
+                14
+              ],
+              "scale": {
+                "ticks": [
+                  28,
+                  279,
+                  442,
+                  17
+                ]
+              }
+            },
+            {
+              "key": "drive",
+              "name": "Operating mode",
+              "type": "Drop-down",
+              "label": [
+                32,
+                436,
+                45,
+                21
+              ],
+              "box": [
+                228,
+                437,
+                150,
+                19
+              ],
+              "trigger": [
+                381,
+                437,
+                11,
+                18
+              ],
+              "list": {
+                "image": "magnet_combo1.png",
+                "origin": [
+                  226,
+                  458
+                ],
+                "separate": true,
+                "rect": [
+                  1,
+                  1,
+                  166,
+                  56
+                ],
+                "options": [
+                  "Drive Mode",
+                  "Persistent Current",
+                  "Direct Current"
+                ]
+              }
+            },
+            {
+              "key": "polarity",
+              "name": "Polarity",
+              "type": "Radio group",
+              "label": [
+                33,
+                405,
+                53,
+                21
+              ],
+              "box": [
+                226,
+                404,
+                196,
+                24
+              ],
+              "marker": [
+                228,
+                409,
+                13,
+                13
+              ],
+              "options": "Forward (+); Reverse (−)"
+            }
+          ],
+          "outputs": [
+            {
+              "key": "amp",
+              "name": "Current (A)",
+              "label": [
+                761,
+                172,
+                51,
+                22
+              ],
+              "box": [
+                761,
+                198,
+                71,
+                32
+              ]
+            },
+            {
+              "key": "volts",
+              "name": "Voltage (V)",
+              "label": [
+                887,
+                172,
+                54,
+                22
+              ],
+              "box": [
+                887,
+                198,
+                71,
+                32
+              ]
+            },
+            {
+              "key": "fieldNow",
+              "name": "Slider readback (mT)",
+              "readback": "fieldSet"
+            },
+            {
+              "key": "polarityNow",
+              "name": "Current polarity",
+              "readback": "polarity"
+            },
+            {
+              "key": "completion",
+              "name": "Sweep progress (%)",
+              "type": "Progress bar",
+              "label": [
+                512,
+                317,
+                52,
+                23
+              ],
+              "box": [
+                574,
+                323,
+                535,
+                12
+              ],
+              "fill": "#6750A4",
+              "scale": {
+                "left": 0,
+                "right": 100
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "flows": {
+    "Read current and voltage": [
+      {
+        "read": "amp"
+      },
+      {
+        "read": "volts"
+      }
+    ],
+    "Read scale, polarity and progress": [
+      {
+        "readback": "fieldSet",
+        "as": "field"
+      },
+      {
+        "write": [
+          "position",
+          "$field"
+        ]
+      },
+      {
+        "readback": "polarity",
+        "as": "pol"
+      },
+      {
+        "write": [
+          "direction",
+          "$pol"
+        ]
+      },
+      {
+        "read": "completion",
+        "as": "pct"
+      },
+      {
+        "write": [
+          "donePct",
+          "$pct"
+        ]
+      }
+    ]
+  },
+  "registers": [
+    {
+      "key": "position",
+      "name": "Recorded slider (mT)",
+      "type": "Number",
+      "initial": 0
+    },
+    {
+      "key": "direction",
+      "name": "Recorded polarity",
+      "type": "Text",
+      "initial": "Pending"
+    },
+    {
+      "key": "donePct",
+      "name": "Recorded progress (%)",
+      "type": "Number",
+      "initial": 0
+    }
+  ]
+}

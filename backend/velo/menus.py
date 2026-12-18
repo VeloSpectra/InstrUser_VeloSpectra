@@ -127,7 +127,8 @@ def locate(step, image, threshold):
     if step["method"] == "图像匹配":
         return unique_match(image, tpl, threshold)
     name = step["text"].strip()
-    matches = [(r, score) for t, r, score in vision.ocr_boxes(image, 2.0) if t.strip() == name]
+    words = vision.ocr_boxes(image, 2.0)
+    matches = [(r, score) for t, r, score in (vision.option_rows(words) if " " in name else words) if t.strip() == name]
     if len(matches) != 1 or matches[0][1] < .6:
         raise ObjError(f"OCR 未唯一确认「{name}」")
     rect = tuple(map(int, matches[0][0]))

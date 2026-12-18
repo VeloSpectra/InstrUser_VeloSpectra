@@ -468,6 +468,8 @@ def fit_list(folder,panel,spec):
         r = [x,y,w,height]
         for img in frames:
             rows = vision.ocr_boxes(vision.decode_image(png(crop(img,r))),2.0)
+            if any(" " in option for option in names):
+                rows = vision.option_rows(rows)
             confident = sorted(((b[1]+b[3]/2,t.strip()) for t,b,score in rows if score>=.6))
             if [t for _,t in confident]!=names:
                 break

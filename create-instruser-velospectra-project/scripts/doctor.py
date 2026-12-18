@@ -1,5 +1,6 @@
 """Diagnose a simulator report or verify a bounded repair against fresh live runs."""
 import argparse
+from english_spec import decode as decode_spec, message as english_message, display_report, language, ui
 from copy import deepcopy
 from datetime import datetime,timezone
 import json
@@ -80,7 +81,7 @@ def reference(cfg,plan,names):
     return generated
 
 
-def crop_fix(cfg,issue):
+def crop_fix(cfg,issue,lang="zh-CN"):
     """Restore only documented wider legacy crops on the exact MagCtrl template."""
     from velo import objects,vision
     oid=issue.get("output")
@@ -92,7 +93,7 @@ def crop_fix(cfg,issue):
     if inst["id"]!="vs_magnet" or props.get("所在页面")!="vs_magHome":
         return None
     pg,_=ctx.get("vs_magHome","page")
-    template=load(Path(__file__).resolve().parent.parent/"assets"/"magnet.json")
+    template=load(Path(__file__).resolve().parent.parent/"assets"/("magnet.en-US.json" if lang=="en-US" else "magnet.json"))
     layout=template["instruments"][0]["pages"][0]
     spec=next(x for x in layout["outputs"] if "vs_"+x["key"]==oid)
     box=props["框位置_rects"]["box"]
@@ -190,7 +191,7 @@ def verify(args):
         require(not output.exists() and output.suffix.lower()==".json" and
                 output.resolve()!=args.report.resolve(),"修正副本必须是独立的新 JSON 文件")
         require(args.checks,"自动修正需要独立结果检查文件 --checks")
-    ref=reference(cfg,load(args.plan),args.flow) if args.plan else None
+    ref=reference(cfg,decode_spec(load(args.plan)),args.flow) if args.plan else None
     summary=dict(ok=False,original_sha256=fingerprint(cfg),attempts=[],changes=[],output=None)
     rules_hash=fingerprint(load(args.checks)) if args.checks else None
     for attempt in range(4 if output else 1):
@@ -212,7 +213,7 @@ def verify(args):
         mismatches=[i for i in issues if i["kind"]=="读数不符"]
         if mismatches:
             for issue in mismatches:
-                edit=crop_fix(candidate,issue)
+                edit=crop_fix(candidate,issue,args.lang)
                 if edit:
                     break
         else:
@@ -228,22 +229,22 @@ def verify(args):
 
 
 if __name__=="__main__":
-    cli=argparse.ArgumentParser(description=__doc__,epilog="离线诊断已有日志可用 doctor.py diagnose 工程.json 运行日志.json")
+    cli=argparse.ArgumentParser(description=__doc__,epilog="For an existing log use doctor.py diagnose project.json run.json")
     if sys.argv[1:2]==["diagnose"]:
         cli.add_argument("command")
         cli.add_argument("project",type=Path)
         cli.add_argument("log",type=Path)
     else:
         arguments(cli)
-        cli.add_argument("--plan",type=Path,help="已确认的原实验方案，不从日志猜测目标")
-        cli.add_argument("--repair-to",type=Path,help="仅修正且复测通过后写出新副本")
+        cli.add_argument("--plan",type=Path,help=ui("已确认的原实验方案，不从日志猜测目标", "Original approved experiment plan"))
+        cli.add_argument("--repair-to",type=Path,help=ui("仅修正且复测通过后写出新副本", "Save a corrected copy only after successful retesting"))
     args=cli.parse_args()
     try:
         if hasattr(args,"log"):
             answer=dict(findings=findings(load(args.project),load(args.log)))
         else:
             answer=verify(args)
-        print(json.dumps(answer,ensure_ascii=False,indent=2))
+        print(json.dumps(display_report(answer),ensure_ascii=False,indent=2))
         if answer.get("ok") is False:
             sys.exit(1)
     except (ValueError,RuntimeError,TypeError,AttributeError,LookupError,EOFError,OSError,ImportError,OverflowError) as e:

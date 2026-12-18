@@ -1,89 +1,74 @@
-# InstrUser_VeloSpectra · 1.3.0
+# InstrUser_VeloSpectra 1.4.0 backend
 
-运行 `backend/dist/1.3.0/InstrUser_VeloSpectra/InstrUser_VeloSpectra.exe`。请将整个 InstrUser_VeloSpectra 文件夹保留在一起，包括同级的 `_internal` 目录。
+**English** · [简体中文](README.zh-CN.md)
 
-新建工程默认使用 Ctrl+Q 触发全局急停。打开已有工程时沿用已保存的快捷键，可在「全局设置」中修改。
+GET /api/language returns choice and effective language. POST /api/language takes `{"choice":"auto"}`, `{"choice":"zh-CN"}` or `{"choice":"en-US"}`. Both routes require the session token. The preference belongs to the Windows user.
 
-发布说明见 [1.3.0 版本说明](../docs/InstrUser_VeloSpectra-1.3.0.md)。Windows 便携包、安装程序、源码和校验清单在 `backend/dist`。安装版和便携版使用同一套程序文件。
+Open `backend/dist/1.4.0/InstrUser_VeloSpectra/InstrUser_VeloSpectra.exe` and keep the whole folder together, including `_internal`. New projects use Ctrl+Q for emergency stop. Existing projects retain the saved shortcut under Settings.
 
-### 1.3.0 按钮焦点框与代码整理
+The portable package and installer use the same application files. See the [release notes](../docs/InstrUser_VeloSpectra-1.4.0.md), [development and offline tests](../README.md#offline-tests) and [user guide](../InstrUser_VeloSpectra%20User%20Guide.md).
 
-- 按钮被点击后带键盘焦点虚线框时仍能定位。常规匹配失败后在原位置逐像素比较，只放行多出或少了一圈细线的同一按钮，阈值不变。输入对象的确认按钮同样处理。
-- 对象测试统一使用 /api/test/diagnose 和 /api/test/once。
-- 工程文件格式和框图语义不变。
+## Changes inherited from 1.3.0
 
-## 开发和测试
+When normal matching fails, the program compares the original button area pixel by pixel. A thin keyboard-focus outline may appear or disappear, but all other pixels must match. This covers input confirmation buttons without lowering thresholds. Object tests use /api/test/diagnose and /api/test/once. The project format and flow semantics remain compatible.
 
-从仓库根目录按[运行及离线测试说明](../README.md#离线测试)配置 Python 与 Node.js。执行下方命令时，先切换到 backend 目录。
+## Source layout
 
-以下章节说明当前程序结构。用户操作和不同对象的设置详见[使用说明书](../InstrUser_VeloSpectra%20使用说明书.md)。
+| File | Responsibility |
+|---|---|
+| main.py | Options, logging, local service and desktop window |
+| velo/server.py | Token-checked loopback API |
+| velo/engine.py | Block execution, monitor handlers and email commands |
+| velo/validation.py | Preflight without instrument actions |
+| velo/objects.py | Page recognition, navigation, command location and graph readings |
+| velo/controls.py | Reading, writing and verifying controls |
+| velo/menus.py | Menu and drop-down expansion, verification and closure |
+| velo/vision.py | Template matching, value fields, OCR, axes and curve reconstruction |
+| velo/capture.py, window.py, dpi.py | Screenshots, window enumeration and binding, DPI settings |
+| velo/inputq.py, input_language.py | Central keyboard and mouse dispatch, emergency stop and English input |
+| velo/monitoring.py, errwatch.py, error_ack.py | Background sampling, detection and dismissal |
+| velo/registers.py, data_ops.py, conditions.py, graph_samples.py, probes.py | Registers, processing, comparison, sampling and probes |
+| velo/diagnostics.py | Object preview and one-shot actions |
+| velo/mailer.py | Sending and receiving messages and local password storage |
+| velo/product.py, i18n.py | Identity, version, user data and localized messages |
+| tools/release.py, md2docx.py | Release packaging and manual conversion |
 
-## 源码结构
+## Running and testing
 
-| 文件 | 作用 |
-| --- | --- |
-| main.py | 程序入口：参数、日志、本机服务、独立窗口 |
-| velo/server.py | 本机接口（只监听 127.0.0.1，令牌校验） |
-| velo/engine.py | 执行引擎：逐框运行流程、监控处理、邮件命令 |
-| velo/validation.py | 启动前的流程预检，不操作仪器 |
-| velo/objects.py | 对象层：页面识别、导航、命令定位、图形读取 |
-| velo/controls.py | 各类输入和输出控件的读数、写入、回读 |
-| velo/menus.py | 多级菜单和下拉列表的展开、确认与收起 |
-| velo/vision.py | 模板匹配、值框定位、OCR、坐标轴和曲线还原 |
-| velo/capture.py、velo/window.py、velo/dpi.py | 截图、窗口枚举与绑定、DPI 设置 |
-| velo/inputq.py、velo/input_language.py | 唯一发出键鼠事件的模块、急停热键、英文输入法切换 |
-| velo/monitoring.py、velo/errwatch.py、velo/error_ack.py | 监控后台采样、报错检测、报错确认 |
-| velo/registers.py、velo/data_ops.py、velo/conditions.py、velo/graph_samples.py、velo/probes.py | 寄存器、数据处理框、条件比较、图形采样点、探针 |
-| velo/diagnostics.py | 对象测试（预览和一次性操作） |
-| velo/mailer.py | 邮件发送、接收和本机保存的邮箱密码 |
-| velo/product.py | 产品名称、版本号、用户数据目录 |
-| tools/release.py、tools/md2docx.py | 发布打包、说明书转 docx |
-
-## 运行
-
-- 打包好的版本：双击 `dist\1.3.0\InstrUser_VeloSpectra\InstrUser_VeloSpectra.exe`，默认使用 WebView2 独立窗口，失败时使用默认浏览器。
-- 源码运行（开发用）：
+From the backend folder use the following commands. The desktop window uses WebView2 with a browser fallback. The second invocation is for a developer-controlled local session.
 
 ```powershell
-# 工作目录为 backend
-.\.venv\Scripts\python main.py                # 随机令牌，打开独立窗口
-.\.venv\Scripts\python main.py --token dev --no-browser   # 固定令牌，地址 http://127.0.0.1:8765/?token=dev
+.\.venv\Scripts\python main.py
+.\.venv\Scripts\python main.py --token dev --no-browser
 ```
 
-页面必须从后台打开的地址访问（网址带 token）才会连上后台；直接双击 `frontend\index.html` 仍是模拟数据。
+For the second command use http://127.0.0.1:8765/?token=dev if that port is available. Use the token-bearing address supplied by the service. Opening `frontend/index.html` directly uses example data.
 
-## 在前端里怎么测
+1. Select the instrument process, capture Home and identify distinctive labels.
+2. Capture subpages, assign commands or parameters and select their buttons, labels and fields.
+3. Use Test to verify location and readings. Writes and command execution require separate confirmation.
 
-1. 在「仪器信息」选择配置进程。在「页面」中截取主页并按需添加固定标签。
-2. 在所需的子页面截取对应窗口，选择输入、输出或命令的所属页面，框选标签和值框或按钮。
-3. 点击「测试」查看定位和读取结果。写入和执行命令需要单独确认。
+## Local API
 
-## 接口（只监听 127.0.0.1，请求头 `X-Token` 或参数 `token`）
+The server listens on 127.0.0.1. Supply the X-Token header or token parameter.
 
-| 接口 | 作用 |
-| --- | --- |
-| GET /api/windows | 任务栏窗口列表 + 缩略图（缩略图不切换前台） |
-| POST /api/windows/process | 按 PID 与创建时间列出当前候选窗口，多窗口时返回可用缩略图 |
-| POST /api/snapshot | `{window}` 截取仪器窗口，返回 PNG dataURL |
-| POST /api/test/once | 对象测试（只读定位和读数），/api/test/diagnose 另外返回诊断截图 |
-| GET /api/selfcheck | 用合成图片跑一次 OCR，检查模型能否离线加载 |
-| POST /api/register/current | 按工程、寄存器编号和定义查询当前值，不触发初始化 |
-| GET /api/health | 显示器列表等 |
+| Endpoint | Purpose |
+|---|---|
+| GET /api/windows | Taskbar windows and optional thumbnails without foreground activation |
+| POST /api/windows/process | Current windows by PID and creation time, with thumbnails for multiple candidates |
+| POST /api/snapshot | Send `{window}` and receive a PNG data URL |
+| POST /api/test/once | Test an object. Use /api/test/diagnose for a preview with marked screenshots before a confirmed action. |
+| GET /api/selfcheck | Verify offline model loading by reading a synthetic image |
+| POST /api/register/current | Look up the stored value by project, register ID and definition without initializing |
+| GET /api/health | Application version and connected displays |
 
-配置期的 window 包含 pid 和 created，截图时还要传入本次选中的 hwnd。流程初始化独立识别主页和分页面并绑定进程。
+The configuration window includes pid and created. Include the selected hwnd for a capture. When a flow starts it independently identifies Home or a subpage and binds the process.
 
-## 打包
+## Packaging and integration tests
 
-在项目根目录查看 README.md、LICENSE 及 THIRD_PARTY_NOTICES.md。使用 backend/build_objects.ps1 -Setup 生成源码、便携包和安装程序。构建过程仅排除 OpenCV 的 FFmpeg 视频 DLL，不改动本地虚拟环境。保留老版本安装和工程文件。开发入口 build.ps1 可通过 -NoAdmin 关闭程序的管理员权限请求。
+Read the root README, LICENSE and THIRD_PARTY_NOTICES.md. Use `backend/build_objects.ps1 -Setup` to produce source, portable and installer files in `backend/dist`. Packaging excludes the OpenCV FFmpeg DLL without modifying the virtual environment. Keep earlier installations and projects. In the backend directory the wrapper `.\build.ps1 -NoAdmin` builds without an elevation request and `.\build.ps1 -Setup` builds the installer with the wrapper's normal options.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1 -NoAdmin  # 开发测试
-powershell -ExecutionPolicy Bypass -File build.ps1 -Setup    # 常规构建到 dist 目录，并生成安装包
-```
-
-## 集成测试
-
-- `test_phase1.ps1` 会运行本地前端、流程与模拟邮件服务测试。先按仓库根目录说明安装测试依赖。
-- `tests/test_errwatch.py` 和 `tests/test_dropdown_windows.py` 需要 Windows 桌面，必须显式运行。前者会启动并关闭测试窗口。
-- `tests/run_demo.py` 等桌面集成脚本可能改变焦点或移动鼠标。请先确认测试对象和环境。
-- 以旧版本号命名的测试用于保留回归覆盖，当前程序仍可执行这些测试。
+- Install the test dependencies in the root README before running `test_phase1.ps1` for local editor, flow and simulated mail tests.
+- Desktop checks such as `tests/test_errwatch.py` and `tests/test_dropdown_windows.py` need a Windows desktop. The former can open and close test windows.
+- Integration drivers such as `tests/run_demo.py` may change focus or move the pointer. Verify their targets and environment first.
+- Versioned test names preserve regression coverage. Original Chinese fixtures and serialized field values are intentional.

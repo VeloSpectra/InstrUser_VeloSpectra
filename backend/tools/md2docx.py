@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""把使用说明书 Markdown 转成 Word（只支持说明书用到的语法：标题、段落、列表、表格、图片、引用、粗体、行内代码）。
-
-.venv\\Scripts\\python tools\\md2docx.py "..\\InstrUser_VeloSpectra 使用说明书.md"
-"""
+"""Convert the Markdown user guide, including tables and screenshots, to DOCX."""
 import os
 import re
 import sys
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 
@@ -18,11 +16,22 @@ out = os.path.splitext(src)[0] + ".docx"
 lines = open(src, encoding="utf-8").read().splitlines()
 
 doc = Document()
+chinese = "使用说明书" in src
+doc.core_properties.title = os.path.splitext(os.path.basename(src))[0]
+doc.core_properties.author = "InstrUser_VeloSpectra contributors"
+doc.core_properties.language = "zh-CN" if chinese else "en-US"
 sec = doc.sections[0]
 sec.page_width, sec.page_height = Cm(21), Cm(29.7)
 sec.left_margin = sec.right_margin = Cm(2.2)
 sec.top_margin = sec.bottom_margin = Cm(2)
-FONT = "Microsoft YaHei"
+FONT = "Microsoft YaHei" if chinese else "Calibri"
+footer = sec.footer.paragraphs[0]
+footer.alignment = 1
+footer.add_run("InstrUser_VeloSpectra  1.4.0     /     ").font.size = Pt(9)
+number = OxmlElement("w:fldSimple")
+number.set(qn("w:instr"), "PAGE")
+footer._p.append(number)
+doc.styles["Normal"].paragraph_format.widow_control = True
 
 
 def set_font(style, size=None, bold=None, color=None):
@@ -44,7 +53,7 @@ doc.styles["Normal"].paragraph_format.line_spacing = 1.25
 
 
 def inline(p, text):
-    """**粗体**、`代码`。"""
+    """Apply emphasis and code styles."""
     for part in re.split(r"(\*\*[^*]+\*\*|`[^`]+`)", text):
         if not part:
             continue
@@ -80,7 +89,12 @@ while i < len(lines):
         doc.add_heading(s[3:], level=1 if re.match(r"\d+\. ", s[3:]) else 2)
     elif s.startswith("!["):
         m = re.match(r"!\[([^\]]*)\]\(([^)]+)\)", s)
-        doc.add_picture(os.path.join(base, m.group(2)), width=Cm(16.5))
+        image = doc.add_picture(os.path.join(base, m.group(2)), width=Cm(12.5 if "curve-test" in s else 16.5))
+        image._inline.docPr.set("descr",m.group(1))
+        pic = doc.paragraphs[-1]
+        pic.alignment = 1
+        pic.paragraph_format.keep_with_next = True
+        pic.paragraph_format.space_after = Pt(1)
         cap = doc.add_paragraph(m.group(1))
         cap.alignment = 1
         cap.runs[0].font.size = Pt(9)
@@ -95,10 +109,24 @@ while i < len(lines):
         t = doc.add_table(rows=len(rows), cols=len(rows[0]))
         t.style = "Table Grid"
         t.alignment = WD_TABLE_ALIGNMENT.CENTER
+        t.autofit = False
+        widths = {2: [4.6,11.9],3:[4,6,6.5],4:[3,5.2,3.1,5.2]}.get(len(rows[0]), [16.5/len(rows[0])]*len(rows[0]))
+        for col, width in zip(t.columns,widths):
+            col.width = Cm(width)
         for r, row in enumerate(rows):
+            pr = t.rows[r]._tr.get_or_add_trPr()
+            pr.append(OxmlElement("w:cantSplit"))
+            if r == 0:
+                pr.append(OxmlElement("w:tblHeader"))
             for c, txt in enumerate(row):
                 cell = t.cell(r, c)
+                cell.width = Cm(widths[c])
                 cell.text = ""
+                fmt = cell.paragraphs[0].paragraph_format
+                fmt.space_before = Pt(2)
+                fmt.space_after = Pt(3)
+                fmt.line_spacing = 1.05
+                fmt.keep_with_next = r == 0
                 inline(cell.paragraphs[0], txt)
                 if r == 0:
                     shade(cell, "DCE6F0")
@@ -117,15 +145,18 @@ while i < len(lines):
         p = doc.add_paragraph(style="List Bullet 2" if lvl else "List Bullet")
         inline(p, re.sub(r"^\s*[-*] ", "", ln))
     elif re.match(r"^\s*\d+\. ", ln):
-        # 编号直接写成文字（Word 的自动编号会跨列表接续）
+        # Preserve numbering within each instruction group.
         m = re.match(r"^\s*(\d+)\. (.*)", ln)
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Cm(0.75)
         p.paragraph_format.first_line_indent = Cm(-0.5)
         inline(p, f"{m.group(1)}. {m.group(2)}")
     else:
-        inline(doc.add_paragraph(), s)
+        p = doc.add_paragraph()
+        inline(p, s)
+        if s.startswith("**") and s.endswith("**"):
+            p.paragraph_format.keep_with_next = True
     i += 1
 
 doc.save(out)
-print("已生成", out)
+print("Created", out)

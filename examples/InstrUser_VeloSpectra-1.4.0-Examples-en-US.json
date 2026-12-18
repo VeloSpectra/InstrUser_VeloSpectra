@@ -1,11 +1,11 @@
 {
   "schema_version": 3,
-  "project_id": "example-1224-loop-indices",
+  "project_id": "example-140-loop-en-US",
   "instruments": [],
   "registers": [
     {
       "id": "r",
-      "name": "当前元素",
+      "name": "Current element",
       "props": {
         "数据类型": "数值",
         "初始值": "0",
@@ -20,7 +20,7 @@
   "notifies": [],
   "flow": {
     "drawflow": {
-      "数组按序取元素": {
+      "Read array elements in order": {
         "data": {
           "1": {
             "name": "start",
@@ -272,7 +272,7 @@
         },
         "step_interval_s": 0.5
       },
-      "二维表格逐行取元素": {
+      "Read a table by row": {
         "data": {
           "1": {
             "name": "start",

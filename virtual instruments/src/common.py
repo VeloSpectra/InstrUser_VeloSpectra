@@ -1,5 +1,41 @@
 """模拟仪器共用的小部件：曲线图、指示灯、七段数码管。只用 tkinter，不依赖第三方库。"""
 import ctypes
+import json
+import os
+from pathlib import Path
+import sys
+
+
+def _locale():
+    # Use a fixed language while this particular calibrated window is open.
+    if "--lang" in sys.argv and sys.argv.index("--lang") + 1 < len(sys.argv):
+        requested = sys.argv[sys.argv.index("--lang") + 1]
+        if requested in ("zh-CN","en-US"):
+            return requested
+    try:
+        folder = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "InstrUser_VeloSpectra"
+        value = json.loads((folder / "language.json").read_text(encoding="utf8"))["choice"]
+        if value in ("zh-CN", "en-US"):
+            return value
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    try:
+        return "zh-CN" if (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff) == 4 else "en-US"
+    except (AttributeError, OSError):
+        return "zh-CN"
+
+
+LANGUAGE = _locale()
+
+
+def is_english():
+    return LANGUAGE == "en-US"
+
+
+def tr(chinese, english):
+    return english if is_english() else chinese
+
+
 import math
 import tkinter as tk
 

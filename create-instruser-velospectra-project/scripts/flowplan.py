@@ -479,7 +479,7 @@ def apply_plan(builder,cfg,spec):
     for reg in items(spec,"registers"):
         cfg.setdefault("registers",[]).append(make_register(builder,reg))
     registers.definitions(cfg)
-    flows=spec.get("flows",{"主流程":[]})
+    flows=spec.get("flows",{"Main flow":[]})
     require(isinstance(flows,dict) and flows,"flows 必须为非空映射")
     schema=2
     for name,flow in flows.items():

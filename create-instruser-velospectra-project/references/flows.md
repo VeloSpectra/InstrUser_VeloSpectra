@@ -305,8 +305,8 @@ onError 数组连接本框错误流程，执行后直接汇合，不自动重试
 
 ```powershell
 $test = Join-Path $skillRoot "scripts/simulate.py"
-& $py -B -X utf8 $test spectrometer experiment.json --source "virtual instruments/src" --backend backend --flow "峰位复测"
-& $py -B -X utf8 $test magnet magnet.json --source "virtual instruments/src" --backend backend --flow "三次电流均值判定" --current 1.5
+& $py -B -X utf8 $test spectrometer experiment.json --lang zh-CN --source "virtual instruments/src" --backend backend --flow "峰位复测"
+& $py -B -X utf8 $test magnet magnet.json --lang zh-CN --source "virtual instruments/src" --backend backend --flow "三次电流均值判定" --current 1.5
 ```
 
 测试使用 InstrUser_VeloSpectra 执行引擎与后台窗口截图，关闭自动切换输入法，不向桌面发送键鼠事件。光谱仪每 1.25 秒刷新一次。MagCtrl 初始电流默认 0.5 A，--current 可设 -2 至 2 A 的值验证边界。每条流程使用独立引擎，--timeout 默认 60 秒。MagCtrl 模板中的 vs_amp、vs_volts 与光谱仪的标准数字结果框会逐次与独立模型显示值核对，comparisons 有不符时验证命令返回非零。对其他 ID 和光谱图仍需单独核实。检查返回的 status、寄存器值、监控触发次数和 events 执行顺序，按输出重算统计量，另用范围内和范围外数据覆盖双分支。仅有 finished 不足以证明结果正确。演练中的预期超时应在记录中明确标注。未测试前台键鼠或真实仪器时应如实说明。

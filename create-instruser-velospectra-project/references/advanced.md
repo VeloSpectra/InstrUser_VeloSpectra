@@ -18,8 +18,8 @@
 
 ```powershell
 $probe = Join-Path $skillRoot "scripts/simulator.py"
-& $py -B -X utf8 $probe spectrometer --backend backend --source "virtual instruments/src" --output demoS --project
-& $py -B -X utf8 $probe magnet --backend backend --source "virtual instruments/src" --output demoB --project
+& $py -B -X utf8 $probe spectrometer --backend backend --lang zh-CN --source "virtual instruments/src" --output demoS --project
+& $py -B -X utf8 $probe magnet --backend backend --lang zh-CN --source "virtual instruments/src" --output demoB --project
 ```
 
 ## 多级菜单
@@ -51,7 +51,7 @@ $probe = Join-Path $skillRoot "scripts/simulator.py"
 
 ## 单选组、滑块和进度条
 
-使用 InstrUser_VeloSpectra 1.3.0及对应后端。以下数字仅示意标注格式。对新仪器重新量取原图像素。
+使用 InstrUser_VeloSpectra 1.4.0及对应后端。以下数字仅示意标注格式。对新仪器重新量取原图像素。
 
 ### 单选组
 

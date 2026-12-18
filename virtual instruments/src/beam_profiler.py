@@ -3,6 +3,7 @@
 覆盖：菜单（含子菜单单选/复选）、扁平工具按钮、伪彩色光斑图像 + 色标、X/Y 剖面曲线、
 滑块（曝光/增益）、分页选项卡、下拉框、复选框、只读数值框、指示灯、日志列表、报错/警告弹窗。
 """
+from common import tr, is_english
 import math
 import random
 import time
@@ -26,9 +27,9 @@ def lut(name):
     out = []
     for i in range(256):
         t = i / 255
-        if name == "灰度":
+        if name == tr("灰度", "Grayscale"):
             r = g = b = t
-        elif name == "热度":
+        elif name == tr("热度", "Heat"):
             r, g, b = min(1, 3 * t), min(1, max(0, 3 * t - 1)), min(1, max(0, 3 * t - 2))
         else:  # 彩虹
             r = min(1, max(0, 1.5 - abs(4 * t - 3)))
@@ -41,7 +42,7 @@ def lut(name):
 class App:
     def __init__(self, root):
         self.root = root
-        root.title("BeamView 光斑分析仪  v2.3")
+        root.title(tr("BeamView 光斑分析仪  v2.3", "BeamView Beam Profiler  v2.3"))
         root.geometry("1220x780")
         root.configure(bg=BG)
         self.running = False
@@ -50,7 +51,7 @@ class App:
         self.drift = tk.BooleanVar(value=True)
         self.cross = tk.BooleanVar(value=True)
         self.ellipse = tk.BooleanVar(value=True)
-        self.palette = tk.StringVar(value="彩虹")
+        self.palette = tk.StringVar(value=tr("彩虹", "Rainbow"))
         self.exp = tk.DoubleVar(value=10.0)
         self.gain = tk.DoubleVar(value=6.0)
         self.auto_exp = tk.BooleanVar(value=False)
@@ -69,7 +70,7 @@ class App:
         self._body()
         self.last = 0.0
         self.root.after(100, self.tick)
-        self.log("相机 BV-CMOS-1/2\" 已连接")
+        self.log(tr("相机 BV-CMOS-1/2\" 已连接", "Camera BV-CMOS-1/2\" Connected"))
 
     def _style(self):
         s = ttk.Style(self.root)
@@ -89,42 +90,42 @@ class App:
     def _menu(self):
         m = tk.Menu(self.root)
         f = tk.Menu(m, tearoff=0)
-        f.add_command(label="保存图像...", command=self.save)
-        f.add_command(label="导出测量结果...", command=self.export)
+        f.add_command(label=tr("保存图像...", "Save Image..."), command=self.save)
+        f.add_command(label=tr("导出测量结果...", "Export Results..."), command=self.export)
         f.add_separator()
-        f.add_command(label="退出", command=self.root.destroy)
-        m.add_cascade(label="文件(F)", menu=f, underline=3)
+        f.add_command(label=tr("退出", "Exit"), command=self.root.destroy)
+        m.add_cascade(label=tr("文件(F)", "File(F)"), menu=f, underline=3)
         a = tk.Menu(m, tearoff=0)
-        a.add_command(label="开始采集", accelerator="Space", command=self.start)
-        a.add_command(label="停止采集", command=self.stop)
-        a.add_command(label="单帧采集", command=self.single)
+        a.add_command(label=tr("开始采集", "Start Acquisition"), accelerator="Space", command=self.start)
+        a.add_command(label=tr("停止采集", "Stop acquisition"), command=self.stop)
+        a.add_command(label=tr("单帧采集", "Single Frame"), command=self.single)
         a.add_separator()
-        a.add_command(label="采集背景", command=self.take_bg)
-        m.add_cascade(label="采集(A)", menu=a, underline=3)
+        a.add_command(label=tr("采集背景", "Capture Background"), command=self.take_bg)
+        m.add_cascade(label=tr("采集(A)", "Acquire(A)"), menu=a, underline=3)
         v = tk.Menu(m, tearoff=0)
         pm = tk.Menu(v, tearoff=0)
-        for p in ("彩虹", "热度", "灰度"):
+        for p in (tr("彩虹", "Rainbow"), tr("热度", "Heat"), tr("灰度", "Grayscale")):
             pm.add_radiobutton(label=p, value=p, variable=self.palette, command=self.pal_changed)
-        v.add_cascade(label="调色板", menu=pm)
-        v.add_checkbutton(label="显示十字线", variable=self.cross)
-        v.add_checkbutton(label="显示 D4σ 椭圆", variable=self.ellipse)
-        m.add_cascade(label="视图(V)", menu=v, underline=3)
+        v.add_cascade(label=tr("调色板", "Palette"), menu=pm)
+        v.add_checkbutton(label=tr("显示十字线", "Show Crosshairs"), variable=self.cross)
+        v.add_checkbutton(label=tr("显示 D4σ 椭圆", "Display D4σ Ellipse"), variable=self.ellipse)
+        m.add_cascade(label=tr("视图(V)", "View(V)"), menu=v, underline=3)
         sm = tk.Menu(m, tearoff=0)
-        sm.add_checkbutton(label="光斑缓慢漂移", variable=self.drift)
-        sm.add_command(label="激光器关闭/打开", command=self.sim_laser)
-        sm.add_command(label="相机连接中断", command=self.sim_cam)
-        sm.add_command(label="重新连接相机", command=self.reconnect)
-        m.add_cascade(label="模拟故障(S)", menu=sm, underline=5)
+        sm.add_checkbutton(label=tr("光斑缓慢漂移", "Slow Beam Drift"), variable=self.drift)
+        sm.add_command(label=tr("激光器关闭/打开", "Toggle Laser"), command=self.sim_laser)
+        sm.add_command(label=tr("相机连接中断", "Camera Disconnected"), command=self.sim_cam)
+        sm.add_command(label=tr("重新连接相机", "Reconnect Camera"), command=self.reconnect)
+        m.add_cascade(label=tr("模拟故障(S)", "Simulate Fault(S)"), menu=sm, underline=5)
         h = tk.Menu(m, tearoff=0)
-        h.add_command(label="关于 BeamView", command=lambda: messagebox.showinfo(
-            "关于", "BeamView 光斑分析仪 v2.3\n用于 GUI 自动化测试的模拟软件"))
-        m.add_cascade(label="帮助(H)", menu=h, underline=3)
+        h.add_command(label=tr("关于 BeamView", "About BeamView"), command=lambda: messagebox.showinfo(
+            tr("关于", "About"), tr("BeamView 光斑分析仪 v2.3\n用于 GUI 自动化测试的模拟软件", "BeamView Beam Profiler v2.3\nFor GUI Simulation software for automated testing")))
+        m.add_cascade(label=tr("帮助(H)", "Help(H)"), menu=h, underline=3)
         self.root.config(menu=m)
         self.root.bind("<space>", lambda e: self.stop() if self.running else self.start())
 
     def _btn(self, parent, text, cmd, color=ACC):
         b = tk.Button(parent, text=text, command=cmd, bg="#2b3138", fg=color, activebackground="#38414b",
-                      activeforeground=color, relief="flat", bd=0, padx=14, pady=6, font=("Microsoft YaHei UI", 10, "bold"),
+                      activeforeground=color, relief="flat", bd=0, padx=14, pady=6, font=(tr("Microsoft YaHei UI", "Segoe UI"), 10, "bold"),
                       cursor="hand2")
         return b
 
@@ -132,13 +133,13 @@ class App:
         tb = tk.Frame(self.root, bg=BG)
         tb.pack(fill="x", padx=8, pady=(8, 4))
         tk.Label(tb, text="◉ BeamView", bg=BG, fg=ACC, font=("Segoe UI Semibold", 15)).pack(side="left", padx=(0, 18))
-        self._btn(tb, "▶ 开始", self.start, "#44e08a").pack(side="left", padx=3)
-        self._btn(tb, "■ 停止", self.stop, "#ff6b6b").pack(side="left", padx=3)
-        self._btn(tb, "◎ 单帧", self.single).pack(side="left", padx=3)
-        self._btn(tb, "⊘ 采集背景", self.take_bg).pack(side="left", padx=3)
-        self._btn(tb, "💾 保存", self.save, FG).pack(side="left", padx=3)
-        self.v_state = tk.StringVar(value="已停止")
-        tk.Label(tb, textvariable=self.v_state, bg=BG, fg=DIM, font=("Microsoft YaHei UI", 10)).pack(side="right", padx=6)
+        self._btn(tb, tr("▶ 开始", "▶ Start"), self.start, "#44e08a").pack(side="left", padx=3)
+        self._btn(tb, tr("■ 停止", "■ Stop"), self.stop, "#ff6b6b").pack(side="left", padx=3)
+        self._btn(tb, tr("◎ 单帧", "◎ Single"), self.single).pack(side="left", padx=3)
+        self._btn(tb, tr("⊘ 采集背景", "⊘ Capture Background"), self.take_bg).pack(side="left", padx=3)
+        self._btn(tb, tr("💾 保存", "💾 Save"), self.save, FG).pack(side="left", padx=3)
+        self.v_state = tk.StringVar(value=tr("已停止", "Stopped"))
+        tk.Label(tb, textvariable=self.v_state, bg=BG, fg=DIM, font=(tr("Microsoft YaHei UI", "Segoe UI"), 10)).pack(side="right", padx=6)
         self.led_run = Led(tb, bg=BG, on="#44e08a", off="#3a424b")
         self.led_run.pack(side="right")
 
@@ -160,11 +161,11 @@ class App:
 
         prof = tk.Frame(left, bg=BG)
         prof.pack(fill="both", expand=True, pady=(8, 0))
-        kw = dict(bg=PANEL, fg=FG, grid="#323a43", font=("Microsoft YaHei UI", 8), margins=(52, 22, 10, 36),
+        kw = dict(bg=PANEL, fg=FG, grid="#323a43", font=(tr("Microsoft YaHei UI", "Segoe UI"), 8), margins=(52, 22, 10, 36),
                   frame_color="#4a545f")
-        self.px = Plot(prof, width=340, height=220, title="X 剖面", xlabel="X (µm)", ylabel="强度", **kw)
+        self.px = Plot(prof, width=340, height=220, title=tr("X 剖面", "X Profile"), xlabel="X (µm)", ylabel=tr("强度", "Intensity"), **kw)
         self.px.pack(side="left", fill="both", expand=True, padx=(0, 4))
-        self.py = Plot(prof, width=340, height=220, title="Y 剖面", xlabel="Y (µm)", ylabel="强度", **kw)
+        self.py = Plot(prof, width=340, height=220, title=tr("Y 剖面", "Y Profile"), xlabel="Y (µm)", ylabel=tr("强度", "Intensity"), **kw)
         self.py.pack(side="left", fill="both", expand=True, padx=(4, 0))
         for p in (self.px, self.py):
             p.yr = (0, FULL * 1.05)
@@ -176,49 +177,49 @@ class App:
         t1 = tk.Frame(nb, bg=PANEL, padx=12, pady=10)
         t2 = tk.Frame(nb, bg=PANEL, padx=12, pady=10)
         t3 = tk.Frame(nb, bg=PANEL, padx=6, pady=6)
-        nb.add(t1, text="测量结果")
-        nb.add(t2, text="相机设置")
-        nb.add(t3, text="日志")
+        nb.add(t1, text=tr("测量结果", "Results"))
+        nb.add(t2, text=tr("相机设置", "Camera Settings"))
+        nb.add(t3, text=tr("日志", "Log"))
 
-        rows = (("质心 X (µm)", "cx"), ("质心 Y (µm)", "cy"), ("D4σ 宽度 X (µm)", "dx"), ("D4σ 宽度 Y (µm)", "dy"),
-                ("椭圆度", "ell"), ("峰值 (counts)", "peak"), ("饱和度 (%)", "sat"), ("帧率 (fps)", "fps"))
+        rows = ((tr("质心 X (µm)", "Centroid X (µm)"), "cx"), (tr("质心 Y (µm)", "Centroid Y (µm)"), "cy"), (tr("D4σ 宽度 X (µm)", "D4σ Width X (µm)"), "dx"), (tr("D4σ 宽度 Y (µm)", "D4σ Width Y (µm)"), "dy"),
+                (tr("椭圆度", "Ellipticity"), "ell"), (tr("峰值 (counts)", "Peak (counts)"), "peak"), (tr("饱和度 (%)", "Saturation (%)"), "sat"), (tr("帧率 (fps)", "Frame Rate (fps)"), "fps"))
         for i, (t, k) in enumerate(rows):
-            tk.Label(t1, text=t, bg=PANEL, fg=DIM, font=("Microsoft YaHei UI", 10)).grid(row=i, column=0, sticky="w", pady=5)
+            tk.Label(t1, text=t, bg=PANEL, fg=DIM, font=(tr("Microsoft YaHei UI", "Segoe UI"), 10)).grid(row=i, column=0, sticky="w", pady=5)
             tk.Label(t1, textvariable=self.rd[k], bg="#111417", fg="#7ff3ff", width=10, anchor="e",
                      font=("Consolas", 14, "bold"), padx=6).grid(row=i, column=1, sticky="e", pady=5, padx=(10, 0))
         lf = tk.Frame(t1, bg=PANEL)
         lf.grid(row=len(rows), column=0, columnspan=2, sticky="w", pady=(14, 0))
         self.led_sat = Led(lf, bg=PANEL, on="#ff4d4d", off="#3a424b")
         self.led_sat.pack(side="left")
-        tk.Label(lf, text="饱和", bg=PANEL, fg=FG).pack(side="left", padx=(2, 14))
+        tk.Label(lf, text=tr("饱和", "Saturated"), bg=PANEL, fg=FG).pack(side="left", padx=(2, 14))
         self.led_lost = Led(lf, bg=PANEL, on="#ffb02e", off="#3a424b")
         self.led_lost.pack(side="left")
-        tk.Label(lf, text="光斑丢失", bg=PANEL, fg=FG).pack(side="left", padx=(2, 14))
+        tk.Label(lf, text=tr("光斑丢失", "Beam Lost"), bg=PANEL, fg=FG).pack(side="left", padx=(2, 14))
         self.led_cam = Led(lf, bg=PANEL, on="#44e08a", off="#3a424b")
         self.led_cam.pack(side="left")
         self.led_cam.set(True)
-        tk.Label(lf, text="相机", bg=PANEL, fg=FG).pack(side="left", padx=2)
+        tk.Label(lf, text=tr("相机", "Camera"), bg=PANEL, fg=FG).pack(side="left", padx=2)
 
         def lab(r, text):
-            tk.Label(t2, text=text, bg=PANEL, fg=DIM, font=("Microsoft YaHei UI", 10)).grid(row=r, column=0, sticky="w", pady=(10, 0))
+            tk.Label(t2, text=text, bg=PANEL, fg=DIM, font=(tr("Microsoft YaHei UI", "Segoe UI"), 10)).grid(row=r, column=0, sticky="w", pady=(10, 0))
 
-        lab(0, "曝光时间 (ms)")
+        lab(0, tr("曝光时间 (ms)", "Exposure (ms)"))
         self.v_exp_txt = tk.StringVar()
         tk.Label(t2, textvariable=self.v_exp_txt, bg=PANEL, fg=ACC, font=("Consolas", 12, "bold")).grid(row=0, column=1, sticky="e", pady=(10, 0))
         ttk.Scale(t2, from_=0.1, to=50.0, variable=self.exp, length=280,
                   command=lambda v: self.v_exp_txt.set(f"{float(v):.2f}")).grid(row=1, column=0, columnspan=2, sticky="we")
-        lab(2, "增益 (dB)")
+        lab(2, tr("增益 (dB)", "Gain (dB)"))
         self.v_gain_txt = tk.StringVar()
         tk.Label(t2, textvariable=self.v_gain_txt, bg=PANEL, fg=ACC, font=("Consolas", 12, "bold")).grid(row=2, column=1, sticky="e", pady=(10, 0))
         ttk.Scale(t2, from_=0, to=24, variable=self.gain, length=280,
                   command=lambda v: self.v_gain_txt.set(f"{float(v):.1f}")).grid(row=3, column=0, columnspan=2, sticky="we")
         self.v_exp_txt.set(f"{self.exp.get():.2f}")
         self.v_gain_txt.set(f"{self.gain.get():.1f}")
-        ttk.Checkbutton(t2, text="自动曝光（目标峰值 70%）", variable=self.auto_exp).grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
-        ttk.Checkbutton(t2, text="扣除背景", variable=self.bg_sub, command=self.bg_toggled).grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
-        lab(6, "帧率 (fps)")
+        ttk.Checkbutton(t2, text=tr("自动曝光（目标峰值 70%）", "Auto Exposure (Target Peak 70%) "), variable=self.auto_exp).grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
+        ttk.Checkbutton(t2, text=tr("扣除背景", "Subtract Background"), variable=self.bg_sub, command=self.bg_toggled).grid(row=5, column=0, columnspan=2, sticky="w", pady=(6, 0))
+        lab(6, tr("帧率 (fps)", "Frame Rate (fps)"))
         ttk.Combobox(t2, textvariable=self.fps, values=("2", "5", "10", "15"), state="readonly", width=8).grid(row=6, column=1, sticky="e", pady=(10, 0))
-        lab(7, "曝光时间输入 (ms)")
+        lab(7, tr("曝光时间输入 (ms)", "Exposure Input (ms)"))
         ef = tk.Frame(t2, bg=PANEL)
         ef.grid(row=8, column=0, columnspan=2, sticky="we", pady=(4, 0))
         self.v_exp_in = tk.StringVar(value="10")
@@ -226,7 +227,7 @@ class App:
                      relief="flat", font=("Consolas", 12))
         e.pack(side="left", ipady=3)
         e.bind("<Return>", lambda ev: self.set_exp())
-        self._btn(ef, "设置", self.set_exp).pack(side="left", padx=8)
+        self._btn(ef, tr("设置", "Settings"), self.set_exp).pack(side="left", padx=8)
 
         self.logbox = tk.Listbox(t3, bg="#111417", fg="#b8c4cf", font=("Consolas", 9), relief="flat",
                                  highlightthickness=0, height=30, width=42)
@@ -234,9 +235,9 @@ class App:
 
         sb = tk.Frame(self.root, bg="#0f1114")
         sb.pack(side="bottom", fill="x")
-        self.v_sb = tk.StringVar(value="就绪")
+        self.v_sb = tk.StringVar(value=tr("就绪", "Ready"))
         tk.Label(sb, textvariable=self.v_sb, bg="#0f1114", fg=DIM, anchor="w").pack(side="left", padx=8)
-        self.v_fr = tk.StringVar(value="帧: 0")
+        self.v_fr = tk.StringVar(value=tr("帧: 0", "Frame: 0"))
         tk.Label(sb, textvariable=self.v_fr, bg="#0f1114", fg=DIM).pack(side="right", padx=8)
 
     def draw_cbar(self):
@@ -258,90 +259,90 @@ class App:
     def pal_changed(self):
         self.lutc = lut(self.palette.get())
         self.draw_cbar()
-        self.log("调色板: " + self.palette.get())
+        self.log(tr("调色板: ", "Palette: ") + self.palette.get())
 
     def set_exp(self):
         try:
             v = float(self.v_exp_in.get())
         except ValueError:
-            messagebox.showerror("参数错误", "曝光时间必须是数字。")
+            messagebox.showerror(tr("参数错误", "Invalid Parameter"), tr("曝光时间必须是数字。", "Enter a numeric exposure time. "))
             return
         if not 0.1 <= v <= 50:
-            messagebox.showerror("参数错误", "曝光时间超出范围（0.1 ~ 50 ms）。")
+            messagebox.showerror(tr("参数错误", "Invalid Parameter"), tr("曝光时间超出范围（0.1 ~ 50 ms）。", "Exposure time is out of range (0.1 ~ 50 ms). "))
             return
         self.exp.set(v)
         self.v_exp_txt.set(f"{v:.2f}")
-        self.log(f"曝光时间设为 {v:g} ms")
+        self.log((f"Exposure set to {v:g} ms" if is_english() else f"曝光时间设为 {v:g} ms"))
 
     def start(self):
         if not self.connected:
-            messagebox.showerror("相机错误", "相机未连接，无法开始采集。\n请使用“模拟故障 > 重新连接相机”。")
+            messagebox.showerror(tr("相机错误", "Camera Error"), tr("相机未连接，无法开始采集。\n请使用“模拟故障 > 重新连接相机”。", "Cannot start acquisition. Camera disconnected. \nUse “Simulate Fault > Reconnect Camera”. "))
             return
         self.running = True
         self.led_run.set(True)
-        self.v_state.set("采集中")
-        self.log("开始采集")
+        self.v_state.set(tr("采集中", "Acquiring"))
+        self.log(tr("开始采集", "Start Acquisition"))
 
     def stop(self):
         self.running = False
         self.led_run.set(False)
-        self.v_state.set("已停止")
-        self.log("停止采集")
+        self.v_state.set(tr("已停止", "Stopped"))
+        self.log(tr("停止采集", "Stop acquisition"))
 
     def single(self):
         if not self.connected:
-            messagebox.showerror("相机错误", "相机未连接。")
+            messagebox.showerror(tr("相机错误", "Camera Error"), tr("相机未连接。", "Camera disconnected. "))
             return
         self.frame()
-        self.log("单帧采集")
+        self.log(tr("单帧采集", "Single Frame"))
 
     def take_bg(self):
         self.bg_level = 60 + 30 * random.random()
-        self.log("背景已采集")
-        messagebox.showinfo("背景", "背景帧已采集，可勾选“扣除背景”。")
+        self.log(tr("背景已采集", "Background captured"))
+        messagebox.showinfo(tr("背景", "Background"), tr("背景帧已采集，可勾选“扣除背景”。", "Background captured. Select “Subtract Background”. "))
 
     def bg_toggled(self):
         if self.bg_sub.get() and not hasattr(self, "bg_level"):
-            messagebox.showwarning("提示", "尚未采集背景帧，请先点击“采集背景”。")
+            messagebox.showwarning(tr("提示", "Info"), tr("尚未采集背景帧，请先点击“采集背景”。", "No background frame. Click “Capture Background”. "))
             self.bg_sub.set(False)
 
     def sim_laser(self):
         self.laser_on = not self.laser_on
         self.lost_warned = False
-        self.log("激光器" + ("打开" if self.laser_on else "关闭"))
+        self.log(tr("激光器", "Laser") + (tr("打开", "Open") if self.laser_on else tr("关闭", "Close")))
 
     def sim_cam(self):
         self.stop()
         self.connected = False
         self.led_cam.set(True, color="#ff4d4d")
-        self.v_sb.set("错误：相机连接中断")
-        self.log("错误 -1004：相机连接中断")
-        messagebox.showerror("相机错误", "错误码 -1004：相机连接中断。\nUSB3 链路丢失，采集已停止。")
+        self.v_sb.set(tr("错误：相机连接中断", "Error: Camera Disconnected"))
+        self.log(tr("错误 -1004：相机连接中断", "Error -1004: Camera Disconnected"))
+        messagebox.showerror(tr("相机错误", "Camera Error"), tr("错误码 -1004：相机连接中断。\nUSB3 链路丢失，采集已停止。", "Error -1004: Camera Disconnected. \nUSB3 link lost. Acquisition stopped. "))
 
     def reconnect(self):
         self.connected = True
         self.led_cam.set(True)
-        self.v_sb.set("相机已重新连接")
-        self.log("相机已重新连接")
+        self.v_sb.set(tr("相机已重新连接", "Camera reconnected"))
+        self.log(tr("相机已重新连接", "Camera reconnected"))
 
     def save(self):
-        fn = filedialog.asksaveasfilename(title="保存图像", defaultextension=".png",
-                                          filetypes=[("PNG 图像", "*.png")], initialfile="beam.png")
+        fn = filedialog.asksaveasfilename(title=tr("保存图像", "Save Image"), defaultextension=".png",
+                                          filetypes=[(tr("PNG 图像", "PNG Image"), "*.png")], initialfile="beam.png")
         if fn:
             try:
                 self.img.write(fn, format="png")
-                self.log("已保存 " + fn)
+                self.log(tr("已保存 ", "Saved ") + fn)
             except tk.TclError as ex:
-                messagebox.showerror("保存失败", str(ex))
+                messagebox.showerror(tr("保存失败", "Save failed"), str(ex))
 
     def export(self):
-        fn = filedialog.asksaveasfilename(title="导出测量结果", defaultextension=".txt",
-                                          filetypes=[("文本文件", "*.txt")], initialfile="beam_results.txt")
+        fn = filedialog.asksaveasfilename(title=tr("导出测量结果", "Export Results"), defaultextension=".txt",
+                                          filetypes=[(tr("文本文件", "Text files"), "*.txt")], initialfile="beam_results.txt")
         if fn:
             with open(fn, "w", encoding="utf-8") as f:
                 for k, v in self.rd.items():
                     f.write(f"{k}\t{v.get()}\n")
-            messagebox.showinfo("导出", "测量结果已导出。")
+            messagebox.showinfo(tr("导出", "Export"), tr("测量结果已导出。", "Results exported. "))
 
     # ---------- 模拟 ----------
     def frame(self):
@@ -403,8 +404,8 @@ class App:
                 self.rd[k].set("---")
             if not self.lost_warned and self.running:
                 self.lost_warned = True
-                self.log("警告：未检测到光斑")
-                self.root.after(10, lambda: messagebox.showwarning("光斑丢失", "未检测到光斑！\n请检查激光器是否打开、光路是否遮挡。"))
+                self.log(tr("警告：未检测到光斑", "Warning: No beam detected"))
+                self.root.after(10, lambda: messagebox.showwarning(tr("光斑丢失", "Beam Lost"), tr("未检测到光斑！\n请检查激光器是否打开、光路是否遮挡。", "No beam detected!\nCheck that the laser is on, and the beam path is clear. ")))
             return
         self.lost_warned = False
         # 二阶矩（去背景）
@@ -438,7 +439,7 @@ class App:
                 self.last = now
                 self.frame()
                 self.frames += 1
-                self.v_fr.set(f"帧: {self.frames}")
+                self.v_fr.set((f"Frame: {self.frames}" if is_english() else f"帧: {self.frames}"))
                 self.rd["fps"].set(f"{min(float(self.fps.get()), 1 / dt):.1f}")
         self.root.after(20, self.tick)
 

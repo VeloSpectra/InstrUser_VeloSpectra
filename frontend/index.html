@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>InstrUser_VeloSpectra 1.3.0 · 仪器自动化配置</title>
+<title>InstrUser_VeloSpectra 1.4.0 · 仪器自动化配置</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="lib/drawflow.min.css">
 <script src="lib/drawflow.min.js"></script>
@@ -180,6 +180,32 @@
 </style>
 <link rel="stylesheet" href="object_tools.css">
 <link rel="stylesheet" href="flow_editor.css">
+<script src="localize.js"></script>
+<style>
+
+html:lang(en) body, html:lang(en) button, html:lang(en) input, html:lang(en) select, html:lang(en) textarea{font-family:"Segoe UI",Arial,sans-serif}
+html:lang(en) form.props{grid-template-columns:175px minmax(0,1fr);max-width:785px}
+html:lang(en) form.props>*{min-width:0;overflow-wrap:anywhere}
+html:lang(en) .grid-input form.props, html:lang(en) .reg-layout form.props{grid-template-columns:154px minmax(0,1fr)}
+html:lang(en) #flowView #palette{width:184px;flex-shrink:0}
+html:lang(en) #flowView #nodeProps{width:340px;flex-shrink:0}
+html:lang(en) #flowView #palette button, html:lang(en) .flow-tools button, html:lang(en) .runbar button, html:lang(en) .wb-bar button{height:auto;white-space:normal}
+html:lang(en) #flowView .wb-bar, html:lang(en) #flowView .flow-tools, html:lang(en) .runbar{flex-wrap:wrap}
+html:lang(en) #nodeProps label, html:lang(en) .hint, html:lang(en) .ptitle{overflow-wrap:anywhere}
+html:lang(en) header button{white-space:nowrap;padding:6px 10px}
+@media(max-width:1300px){html:lang(en) #flowView #nodeProps{width:300px}html:lang(en) header{gap:5px}html:lang(en) header .fname{max-width:13vw}}
+
+header{flex-wrap:wrap;height:auto}
+#switchLanguage{white-space:nowrap;color:#bfe2ff;border:1px solid #57708a;background:transparent;border-radius:5px}
+#switchLanguage:hover{background:#375572;color:white}
+#languagePanel{padding:14px 16px 12px;border-bottom:1px solid #d6e0ec;background:#f7faff}
+#languagePanel .language-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#languagePanel label{font-weight:600;color:#264468}
+#interfaceLanguage{font:inherit;min-width:195px;padding:6px 10px;border:1px solid #afc0d3;border-radius:5px;background:white}
+#languagePanel .hint{margin-top:6px}
+#languageFailure{color:#b52722}
+@media(max-width:1130px){header h1{display:none}}
+</style>
 </head>
 <body>
 <header>
@@ -188,6 +214,7 @@
   <button class="nav on" data-view="objView" onclick="showView(this)">对象编辑器</button>
   <button class="nav" data-view="flowView" onclick="showView(this)">框图编辑器</button>
   <button class="nav" data-view="setView" onclick="showView(this)">全局设置</button>
+  <button id="switchLanguage" type="button" data-verbatim disabled onclick="uiLanguage.toggle()">English</button>
   <span style="flex:1"></span>
   <span id="fileName" class="fname">未保存的配置</span>
   <button onclick="newConfig()">新建</button>
@@ -198,11 +225,11 @@
 </header>
 <dialog id="aboutApp" aria-labelledby="aboutTitle">
   <form method="dialog"><button autofocus>关闭</button></form>
-  <h2 id="aboutTitle">InstrUser_VeloSpectra 1.3.0</h2>
+  <h2 id="aboutTitle">InstrUser_VeloSpectra 1.4.0</h2>
   <p>仪器自动化配置与流程执行<br>Copyright © 2026 InstrUser_VeloSpectra contributors</p>
   <p>本项目原创代码按 GNU GPL 第 3 版（GPL-3.0-only）发布。你可以依照许可证使用、修改和再分发。在适用法律允许的范围内，本软件不提供任何担保。对应源码和构建脚本见程序目录下的 source 文件夹。第三方组件沿用各自的许可证。</p>
   <p><a target="licenseText" href="legal/LICENSE.txt">GNU GPL 第 3 版全文</a>
-  <a target="licenseText" href="legal/THIRD_PARTY_NOTICES.txt">第三方声明</a>
+  <a target="licenseText" id="noticesLink" href="legal/THIRD_PARTY_NOTICES.zh-CN.txt">第三方声明</a>
   <a target="licenseText" href="lib/Drawflow-LICENSE.txt">Drawflow 许可</a></p>
   <iframe name="licenseText" title="许可证与声明正文" src="legal/LICENSE.txt" sandbox=""></iframe>
 </dialog>
@@ -220,7 +247,21 @@
 <main id="objView">
   <div id="root"></div>
 </main>
-<main id="setView" style="display:none"><div id="setRoot"></div></main>
+<main id="setView" style="display:none">
+  <section id="languagePanel">
+    <div class="language-row">
+      <label for="interfaceLanguage">界面语言</label>
+      <select id="interfaceLanguage" disabled onchange="uiLanguage.change(this.value)">
+        <option value="auto">跟随系统</option>
+        <option value="zh-CN" data-verbatim>简体中文</option>
+        <option value="en-US" data-verbatim>English</option>
+      </select>
+    </div>
+    <div class="hint">立即生效，仅保存在本机。已打开的模拟仪器需重启后才会采用新语言。</div>
+    <div id="languageFailure" role="alert" hidden data-verbatim>语言资源加载失败，请从应用程序启动。 / Language resources unavailable. Start the desktop application.</div>
+  </section>
+  <div id="setRoot"></div>
+</main>
 <div id="flowView" style="display:none">
   <aside id="palette"><div class="ptitle">框（拖到画布）</div></aside>
   <div class="flowcol">
@@ -318,6 +359,8 @@ const MOCK_WINDOWS = [
 ];
 
 // ===== 本机后台 =====
+const uiText = str => window.uiLanguage?.translate(str) ?? str;
+const uiName = (zh, en) => window.uiLanguage?.language === "en-US" ? en : zh;
 const BACKEND = { token: new URLSearchParams(location.search).get("token"), on: false, windows: null };
 async function api(path, body) {
   const r = await fetch(path, { method: body ? "POST" : "GET",
@@ -736,7 +779,7 @@ function el(tag, attrs = {}, ...kids) {
 function tabLevel(cls, label, key, items, renderBody, onAdd) {
   if (!items.find(i => i.key === state.sel[key])) state.sel[key] = items[0]?.key;
   const tabs = el("div", { class: "tabs" },
-    items.map(i => el("div", { class: "tab" + (i.key === state.sel[key] ? " active" : ""),
+    items.map(i => el("div", { ...(i.i || i.o ? {"data-custom-name":""} : {}), class: "tab" + (i.key === state.sel[key] ? " active" : ""),
       onclick: () => { state.sel[key] = i.key; i.onSelect?.(); render(); } }, i.dot||[],i.title)),
     onAdd ? el("div", { class: "tab add", onclick: onAdd }, "＋") : []);
   if(cls==="lv1")tabs.append(nameSearch());
@@ -901,7 +944,7 @@ const placeholders = {"加载超时(秒)":10,"稳定时间(ms)":300,"长按时�
 function linkedOutput(o,inst) {
   const linked=inst.output.find(x=>P(x,"回读来源")===o.id);
   return el("button",{type:"button",onclick:()=>{
-    const out=linked||obj(o.name+" · 当前值",{"回读来源":o.id,"所在页面":P(o,"所在页面"),"形式":"输出框","采样方式":"流程",
+    const out=linked||obj(o.name+uiName(" · 当前值"," · Readback"),{"回读来源":o.id,"所在页面":P(o,"所在页面"),"形式":"输出框","采样方式":"流程",
       "数据类型":inputIs("下拉","单选","文本","表格")(o)?"文本":"数字"});
     if(!linked)inst.output.push(out);
     state.sel["lv2:"+inst.id]="output";state.sel["output:"+inst.id]=out.id;render();
@@ -1070,7 +1113,7 @@ function propsForm(type, o, inst) {
     else if (kind.startsWith("ref:")) {   // ref:command@main 只列主页上的命令；@self 只列这个页面上的命令
       const [rk, at] = kind.slice(4).split("@"), home = inst.page.find(p => P(p, "类型") === "主页");
       const ok = x => x !== o && (!at || P(x, "所在页面") === (at === "parent" ? (P(o,"父页面")||home?.id) : o.id));
-      input = el("select", {}, el("option", { value: "" }, "（请选择）"), (rk==="command"?instrumentCommands(inst):inst[rk]).filter(ok).map(x => el("option", { value: x.id }, (inst.menu?.includes(x)?"[菜单] ":"")+x.name)));
+      input = el("select", {}, el("option", { value: "" }, "（请选择）"), (rk==="command"?instrumentCommands(inst):inst[rk]).filter(ok).map(x => el("option", { value: x.id, ...(x.name==="主页"?{}:{"data-verbatim":""}) }, (inst.menu?.includes(x)?"[菜单] ":"")+x.name)));
     }
     else if (kind === "textarea") input = el("textarea", { rows: "4" });
     else input = el("input", { type: kind });
@@ -1789,7 +1832,7 @@ function pageTabs(key,inst){
   function add(parent){
     let n=pages.length+1;
     while(pages.some(x=>x.name==="新页面 "+n))n++;
-    const p=obj("新页面 "+n,{"类型":"分页面","父页面":parent.id});
+    const p=obj(uiText("新页面")+" "+n,{"类型":"分页面","父页面":parent.id});
     pages.push(p);show(p);
   }
   for(const [depth,parent] of path.entries()){
@@ -1798,7 +1841,7 @@ function pageTabs(key,inst){
     const strip=el("nav",{class:"tabs page-strip","aria-label":parent.name+"的子页面"});
     for(const p of siblings){
       const tab=el("button",{type:"button",class:"tab"+(p===active?" active":"")+(p===selected?" page-current":""),
-        title:p.name,"aria-pressed":String(p===active),onclick:()=>show(p)},statusDot("page",p,inst),p.name);
+        ...(childPage(p)?{"data-custom-name":""}:{}), title:p.name,"aria-pressed":String(p===active),onclick:()=>show(p)},statusDot("page",p,inst),p.name);
       if(p===selected)tab.setAttribute("aria-current","page");
       strip.append(tab);
     }
@@ -1832,7 +1875,7 @@ function objectLevel(cls, key, inst, type) {
   const level=tabLevel(cls, "第 3 层：" + CAT_NAME[type], key, list.map(o => ({ key: o.id, title:o.name,dot:statusDot(type,o,inst),o })),
     cur => propsForm(type, cur.o, inst),
     () => {
-      const o = obj("新" + CAT_NAME[type]);
+      const o = obj(uiName("新" + CAT_NAME[type], "New " + uiText(CAT_NAME[type])));
     
       if (type === "menu") {
         Object.assign(o.props,{"单级展开超时(秒)":"3","展开稳定时间(ms)":"150","点击方式":"单击"});
@@ -2065,7 +2108,7 @@ function registerLevel() {
   const add=()=>{
     let n=list.length+1;
     while(list.some(r=>r.name==="寄存器"+n))n++;
-    const r=obj("寄存器"+n,{"初始值":"0"});
+    const r=obj(uiName("寄存器","Register ")+n,{"初始值":"0"});
     r.revision=projectKey();
     list.push(r);state.sel.reg=r.id;state.sel.regSearch="";render();
   };
@@ -2105,11 +2148,11 @@ function notifyLevel() {
   return tabLevel("lv2", "通知", "ntf", list.map(o => ({ key: o.id, title:o.name,dot:statusDot("notify",o),o })),
     cur => propsForm("notify", cur.o, { page: [], props: {} }),
     () => { let k = list.length + 1; while (list.some(r => r.name === "通知" + k)) k++;
-            const o = obj("通知" + k); list.push(o); state.sel.ntf = o.id; render(); });
+            const o = obj(uiName("通知","Notification ") + k); list.push(o); state.sel.ntf = o.id; render(); });
 }
 
 function addInstrument() {
-  const i = { ...obj("新仪器"), page: [], command: [], input: [], output: [], error: [] };
+  const i = { ...obj(uiText("新仪器")), page: [], command: [], input: [], output: [], error: [] };
   normalizeHome(i);state.instruments.push(i); state.sel.inst = i.id; render();
 }
 
@@ -2698,7 +2741,7 @@ function refreshNode(id) {
     box.textContent=summary(n.name,n.data);
     const ref=n.data.ref&&findObj(n.data.ref);
     if(ref?.i&&["read_output","set_input","command","goto_page","error_ack"].includes(n.name)){
-      box.prepend(el("small",{class:"node-owner"},ref.i.name));
+      box.prepend(el("small",{class:"node-owner","data-verbatim":""},ref.i.name));
     }
   }
   // 框的编号（监控器的开始/结束监控框按编号选）
@@ -2874,7 +2917,7 @@ function showNodeProps(id) {
     if (kind === "instsel") {   // 选一台仪器（只有一台时默认就是它）
       body.append(el("label", {}, label));
       const sel = el("select", {}, el("option", { value: "" }, state.instruments.length === 1 ? "（唯一的仪器）" : "（请选择）"),
-        state.instruments.map(i => el("option", { value: i.id }, i.name)));
+        state.instruments.map(i => el("option", { value: i.id, "data-verbatim":"" }, i.name)));
       sel.value = d[key] ?? ""; sel.onchange = () => { d[key] = sel.value; save(); };
       body.append(sel); continue;
     }
@@ -3212,8 +3255,8 @@ function showParameters(s) {
     if (item.seq<=previous) continue;
     RUN.parameterSeq=Math.max(RUN.parameterSeq,item.seq);
     const row=el("tr",{class:item.kind==="写入"?"write":"", "data-order":item.order},
-      el("td",{},item.t),el("td",{},item.kind),el("td",{},item.inst+" / "+item.name),
-      el("td",{},String(item.value)));
+      el("td",{},item.t),el("td",{},item.kind),el("td",{"data-verbatim":""},item.inst+" / "+item.name),
+      el("td",{"data-verbatim":""},String(item.value)));
     let lo=0, hi=rows.childElementCount;
     while(lo<hi){
       const mid=(lo+hi)>>>1;
@@ -3282,7 +3325,7 @@ function showRun(s) {
   if ((s.registers || []).length)
     v.append(el("div", {}, el("b", {}, "寄存器"), s.registers.map(r => el("div", {}, `　${r.name} = ${typeof r.value==="boolean"?(r.value?"开启":"关闭"):Array.isArray(r.value)?JSON.stringify(r.value):r.value}`))));
   if ((s.values || []).length)
-    v.append(el("table", {}, s.values.map(x => el("tr", {}, el("td", {}, x.name), el("td", {}, el("b", {}, String(x.value))),
+    v.append(el("table", {}, s.values.map(x => el("tr", {}, el("td", {"data-verbatim":""}, x.name), el("td", {"data-verbatim":""}, el("b", {}, String(x.value))),
       el("td", { class: "hint" }, `${x.kind} ${x.t}`)))));
   if (!v.childElementCount && B("paramHistory").hidden) v.append(el("div", { class: "hint" }, "循环序号和参数读数会显示在这里"));
 }
@@ -3315,7 +3358,7 @@ function renderFlowTabs() {
   const bar = document.getElementById("flowTabs"); bar.innerHTML = "";
   const names = flowNames().filter(n => n !== MAIL_FLOW), has = flowNames().includes(MAIL_FLOW);
   for (const n of names)
-    bar.append(el("div", { class: "tab" + (n === editor.module ? " active" : ""), title: "双击改名",
+    bar.append(el("div", { ...(n==="主流程"?{}:{"data-custom-flow":""}), class: "tab" + (n === editor.module ? " active" : ""), title: "双击改名",
       onclick: () => n !== editor.module && switchFlow(n), ondblclick: () => renameFlow(n) }, n));
   bar.append(el("div", { class: "tab add", onclick: addFlow, title: "添加流程" }, "＋"));
   if (has) bar.append(el("div", { class: "tab" + (editor.module === MAIL_FLOW ? " active" : ""), style: "margin-left:auto;color:#a04000;font-weight:bold",
@@ -3325,7 +3368,7 @@ function renderFlowTabs() {
 function seedMailFlow() {   // 在当前（邮件命令）流程里放好默认的出错处理
   // 默认的出错处理：流程触发的监控器 → 回复邮件（失败原因）→ 结束（放弃这条命令）
   const m = addFlowNode("monitor", 40, 380, { mtype: "报错", trig: "流程触发", max: "1000" });
-  const r = addFlowNode("mail_reply", 300, 330, { text: "命令「{命令}」执行失败：{原因}" });
+  const r = addFlowNode("mail_reply", 300, 330, { text: uiText("命令「{命令}」执行失败：{原因}") });
   const e1 = addFlowNode("end", 560, 330), e2 = addFlowNode("monitor_end", 300, 470);
   editor.addConnection(m, r, "output_1", "input_1"); editor.addConnection(r, e1, "output_1", "input_1");
   editor.addConnection(m, e2, "output_2", "input_1");
@@ -3355,8 +3398,8 @@ function askFlowName(def) {
   return n;
 }
 function addFlow() {
-  let k = flowNames().length + 1; while (flowNames().includes("流程" + k)) k++;
-  const n = askFlowName("流程" + k); if (!n) return;
+  let k = flowNames().length + 1; while (flowNames().includes(uiName("流程","Flow ") + k)) k++;
+  const n = askFlowName(uiName("流程","Flow ") + k); if (!n) return;
   editor.addModule(n); switchFlow(n); seedErrmon();
 }
 // 默认的出错监控器：监控器（报错、流程触发）—触发→ 停止流程；—达到上限→ 监控结束
@@ -3716,6 +3759,12 @@ function initFlowEditor() {
   editor.reroute = true;
   // 连线为直线折线（拐点之间是直线段）
   editor.curvature = 0; editor.reroute_curvature = 0; editor.reroute_curvature_start_end = 0;
+  // Old imports may reuse a node ID across flows. Resolve the visible module first.
+  if (typeof editor.getModuleFromNodeId === "function") {
+    const lookup = editor.getModuleFromNodeId.bind(editor);
+    editor.getModuleFromNodeId = id =>
+      Object.hasOwn(editor.drawflow.drawflow[editor.module]?.data || {}, id) ? editor.module : lookup(id);
+  }
   editor.start();
   workbench.attach();
   endpointProbes.setup(editor.container);
@@ -3900,6 +3949,7 @@ function testImapBox() {
 }
 
 function renderSettings() {
+  window.uiLanguage?.syncControls();
   const root = document.getElementById("setRoot"); root.innerHTML = "";
   const f = el("form", { class: "props", onsubmit: e => e.preventDefault() });
   for (const [k, label, kind, hint] of SETTING_FIELDS) {
@@ -3936,7 +3986,7 @@ function renderSettings() {
 // =====================================================================
 let fileHandle = null, fileName = "仪器配置.json", pendingFlow = null, seedPending = false;
 const FS_OK = "showSaveFilePicker" in window;
-const JSON_TYPE = [{ description: "仪器配置 JSON", accept: { "application/json": [".json"] } }];
+const JSON_TYPE = [{ get description(){return uiText("仪器配置 JSON")}, accept: { "application/json": [".json"] } }];
 
 function configData() {
   const flow=editor ? editor.export() : pendingFlow;
@@ -3959,7 +4009,12 @@ function configData() {
   };
 }
 
-function setFileName(n) { fileName = n; document.getElementById("fileName").textContent = n; }
+function setFileName(n) {
+  fileName = n;
+  const label = document.getElementById("fileName");
+  label.toggleAttribute("data-verbatim",n!=="未保存的配置");
+  label.textContent = n;
+}
 
 // 重新打开同一份文件也要分配新会话，不能仅比较 project_id。
 let projectSession = {saving:false};
@@ -4022,7 +4077,7 @@ function newConfig() {
   state.settings = { ...SETTINGS_DEFAULT };
   const flow = { drawflow: { "主流程": { data: {}, step_interval_s: 1 } } };
   if (editor) { loadFlowData(flow); seedErrmon(); propsIdle(); } else { pendingFlow = flow; seedPending = true; }
-  fileHandle = null; setFileName("未保存的配置"); fileName = "仪器配置.json";
+  fileHandle = null; setFileName("未保存的配置"); fileName = uiText("仪器配置.json");
   render(); renderSettings(); workbench.reset();flash("已新建空白配置");
 }
 
@@ -4095,7 +4150,24 @@ function showView(btn) {
   if (btn.dataset.view === "objView") render();
   if (btn.dataset.view === "setView") renderSettings();
 }
+window.addEventListener("instr-language", () => {
+  if (editor && document.getElementById("flowView").style.display !== "none") {
+    for(const id of Object.keys(curNodes())) editor.updateConnectionNodes("node-"+id);
+  }
+});
 state.instruments.forEach(normalizeHome);
+// Translate the new-session example once, before editing. User projects never pass through this path.
+if(window.uiLanguage){
+  const demo = state.instruments[0];
+  const draft = [demo,pSet,...demo.command,...demo.input,...demo.output,...demo.error,...state.notifies];
+  const original = draft.map(item=>item.name);
+  window.uiLanguage.ready.then(ok=>{
+    if(!ok || editor || state.instruments[0]!==demo || window.uiLanguage.language!=="en-US" ||
+       document.activeElement?.matches("input,textarea,select") || draft.some((o,k)=>o.name!==original[k]))return;
+    draft.forEach(o=>{o.props["名称"]=o.name=uiText(o.name)});
+    render();
+  });
+}
 render();
 workbench.install();
 loadWindows();   // 连上本机后台时换成真实窗口列表

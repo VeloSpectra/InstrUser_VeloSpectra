@@ -1,5 +1,6 @@
-"""Build an offline InstrUser_VeloSpectra 1.3.0 project from pixel annotations."""
+"""Build an offline InstrUser_VeloSpectra 1.4.0 project from pixel annotations."""
 import argparse
+from english_spec import decode as decode_spec, message as english_message, display_report, language, ui
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -112,7 +113,7 @@ class Builder:
                 obj["values"] = [check_value(obj["props"],v) for v in items(inp,"values")]
                 if "confirm" not in inp and inp.get("type") not in ("下拉","滑块","单选"):
                     obj["reviewPage"] = pg["id"]
-                    self.notes.append(inp["key"]+" 的确认方式待核实，未加入写入流程")
+                    self.notes.append(inp["key"]+" needs confirmation settings before it can be written.")
             for out in items(s,"outputs"):
                 if "readback" in out:
                     fields(out,"key name readback")
@@ -209,7 +210,7 @@ class Builder:
                         require(test["quantity"] in ("峰位","峰值","半高宽","最小值","平均值","面积","最小值位置")
                                 and number(test["tolerance"])>=0,"曲线复核量或误差不正确")
                         self.comparisons.append((curve["id"],test["quantity"],target["id"],float(test["tolerance"])))
-        flows = spec.get("flows",{"主流程":[]})
+        flows = spec.get("flows",{ui("主流程","Main flow"):[]})
         require(isinstance(flows,dict) and flows, "flows 应为非空映射")
         for name in flows:
             require(nonempty(name)==name and name not in ("__proto__","constructor","prototype")
@@ -249,7 +250,7 @@ def check(project, read, comparisons=(), test_frame=None):
             continue
         for manual in (False,True):
             checked,_,start = engine.Engine().preflight(project,flow,manual=manual)
-            report["preflight"][flow+(" (手动)" if manual else "")] = dict(start=start, warnings=checked.flow_warnings)
+            report["preflight"][flow+(ui("（手动检查）"," (manual)") if manual else "")] = dict(start=start, warnings=checked.flow_warnings)
     pages = {p["id"]:p for inst in project["instruments"] for p in inst["page"]}
     images = {k:ctx.img(p,"特征图") for k,p in pages.items()}
     if test_frame:
@@ -363,13 +364,13 @@ def capture(args):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd",required=True)
-    cap = commands.add_parser("capture",help="只读查找窗口，指定 --output 后抓取唯一窗口")
+    cap = commands.add_parser("capture",help=ui("只读查找窗口，指定 --output 后抓取唯一窗口", "Find windows or capture a unique target with --output"))
     cap.add_argument("--backend",required=True)
     cap.add_argument("--match",required=True)
     cap.add_argument("--pid",type=int)
     cap.add_argument("--hwnd",type=int)
     cap.add_argument("--output",type=Path)
-    survey = commands.add_parser("survey",help="只读记录选定仪器的窗口、弹窗和菜单，不发送键鼠")
+    survey = commands.add_parser("survey",help=ui("只读记录选定仪器的窗口、弹窗和菜单，不发送键鼠", "Observe the selected window, dialogs and menus without sending input"))
     survey.add_argument("--backend",required=True)
     survey.add_argument("--pid",required=True,type=int)
     survey.add_argument("--hwnd",required=True,type=int)
@@ -377,26 +378,26 @@ def run():
     survey.add_argument("--output",required=True,type=Path)
     survey.add_argument("--seconds",type=int,default=10)
     survey.add_argument("--interval",type=float,default=1.5)
-    inspect = commands.add_parser("inspect",help="原始像素尺寸，提供 --backend 时定位 OCR 文字")
+    inspect = commands.add_parser("inspect",help=ui("原始像素尺寸，提供 --backend 时定位 OCR 文字", "Inspect pixel dimensions and use --backend for OCR"))
     inspect.add_argument("image",type=Path)
     inspect.add_argument("--backend")
     inspect.add_argument("--scale",type=float,default=1.0)
-    build = commands.add_parser("build",help="从标注生成新工程，已有文件不会覆盖")
+    build = commands.add_parser("build",help=ui("从标注生成新工程，已有文件不会覆盖", "Build a new project without overwriting existing files"))
     build.add_argument("spec",type=Path)
     build.add_argument("output",type=Path)
     build.add_argument("--backend")
-    build.add_argument("--read",action="store_true",help="离线回读所有值框")
+    build.add_argument("--read",action="store_true",help=ui("离线回读所有值框", "Read all value fields offline"))
     build.add_argument("--test-frame",nargs=2,action="append",metavar=("PAGE","PNG"),
-                       help="用其他同尺寸截图复测指定页面，可重复传入")
-    catalog = commands.add_parser("catalog",help="列出已有工程可用的对象、寄存器和流程名，不输出截图")
+                       help=ui("用其他同尺寸截图复测指定页面，可重复传入", "Retest a page with another same-size frame. Repeat as needed."))
+    catalog = commands.add_parser("catalog",help=ui("列出已有工程可用的对象、寄存器和流程名，不输出截图", "List objects, registers and flows without screenshots"))
     catalog.add_argument("base",type=Path)
     catalog.set_defaults(backend=None)
-    compose = commands.add_parser("compose",help="保留已有工程和标定，在副本上添加实验流程")
+    compose = commands.add_parser("compose",help=ui("保留已有工程和标定，在副本上添加实验流程", "Add flows to a copy and preserve calibration"))
     compose.add_argument("base",type=Path)
     compose.add_argument("spec",type=Path)
     compose.add_argument("output",type=Path)
     compose.add_argument("--backend",required=True)
-    compose.add_argument("--include",type=Path,action="append",default=[],help="同时引入另一份无冲突的仪器工程，可重复指定")
+    compose.add_argument("--include",type=Path,action="append",default=[],help=ui("同时引入另一份无冲突的仪器工程，可重复指定", "Merge another compatible project. Repeat as needed."))
     compose.set_defaults(read=False,test_frame=None)
     args = parser.parse_args()
     if args.backend:
@@ -443,6 +444,7 @@ def run():
     require(args.output.suffix.lower()==".json", "输出文件名必须以 .json 结尾")
     require(not args.output.exists(),"目标已存在，请换一个输出文件名")
     spec = json.loads(args.spec.read_text(encoding="utf-8-sig"),object_pairs_hook=no_duplicates)
+    spec = decode_spec(spec)
     builder = Builder(args.spec.parent)
     if args.cmd=="compose":
         from flowplan import compose
@@ -483,7 +485,7 @@ def run():
         require(not any(o["props"].get("数值模式")=="自动读取刻度"
                         for inst in project["instruments"] for kind in ("input","output") for o in inst[kind]),
                 "自动读取刻度必须提供 --backend 核对刻度范围")
-        report["notes"].append("只检查了结构和坐标。未做后端预检、模板匹配或数值读取。")
+        report["notes"].append("Only structure and coordinates were checked. No backend preflight, matching or readings.")
     with args.output.open("x",encoding="utf-8",newline="\n") as f:
         f.write(raw+"\n")
     return report
@@ -491,6 +493,6 @@ def run():
 
 if __name__=="__main__":
     try:
-        print(json.dumps(run(),ensure_ascii=False,indent=2,default=str))
+        print(json.dumps(display_report(run()),ensure_ascii=False,indent=2,default=str))
     except (ValueError,TypeError,RuntimeError,ImportError,OSError,LookupError,OverflowError,AttributeError,RecursionError) as exc:
-        sys.exit(f"生成或复核失败：{exc}")
+        sys.exit(ui("生成或校验失败：","Build or validation failed: ") + english_message(exc))

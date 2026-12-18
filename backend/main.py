@@ -19,7 +19,15 @@ import threading
 import time
 
 from velo.dpi import set_dpi_aware
-from velo.product import APP_NAME, TITLE, LEGACY_TITLE
+from velo.product import APP_NAME, TITLE, LEGACY_TITLE, VERSION
+from velo import i18n
+
+
+TITLE_EN = f"{APP_NAME} {VERSION} · Instrument Automation"
+
+
+def window_title():
+    return i18n.select(TITLE, TITLE_EN)
 
 DPI_MODE = set_dpi_aware()  # 必须最先执行
 
@@ -99,12 +107,17 @@ def single_instance() -> bool:
     ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\VeloSpectra.App")
     if ctypes.windll.kernel32.GetLastError() != 183:   # ERROR_ALREADY_EXISTS
         return True
-    h = user32.FindWindowW(None, TITLE) or user32.FindWindowW(None, LEGACY_TITLE)
+    h = 0
+    for title in (TITLE, TITLE_EN, "InstrUser_VeloSpectra 1.3.0 · 仪器自动化配置",
+                  "InstrUser_VeloSpectra 1.3_en · Instrument Automation", LEGACY_TITLE):
+        h = user32.FindWindowW(None, title)
+        if h:
+            break
     if h:
         user32.ShowWindow(h, 9)
         user32.SetForegroundWindow(h)
     else:
-        msgbox("InstrUser_VeloSpectra 或旧版 VeloSpectra 已经在运行。")
+        msgbox(i18n.select("InstrUser_VeloSpectra 或旧版 VeloSpectra 已经在运行。", "InstrUser_VeloSpectra or a previous version of VeloSpectra is already running."))
     return False
 
 
@@ -116,10 +129,17 @@ def main() -> None:
     ap.add_argument("--no-browser", action="store_true", help="只运行后台，不打开界面（开发用）")
     ap.add_argument("--browser", action="store_true", help="用系统浏览器打开界面，不用独立窗口")
     args = ap.parse_args()
+    i18n.initialize()
+
+    class LocalizedLog(logging.Formatter):
+        def format(self, record):
+            return i18n.display(super().format(record))
 
     handlers = [logging.FileHandler(os.path.join(LOG_DIR, "InstrUser_VeloSpectra.log"), encoding="utf-8")]
     if not FROZEN:
         handlers.append(logging.StreamHandler())
+    for handler in handlers:
+        handler.setFormatter(LocalizedLog("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", handlers=handlers)
 
     windowed = not (args.no_browser or args.browser)
@@ -131,7 +151,7 @@ def main() -> None:
     app = create_app(token, static, LOG_DIR)
     url = f"http://127.0.0.1:{port}/?token={token}"
     logging.info("DPI 模式：%s；前端目录：%s；日志：%s", DPI_MODE, static, LOG_DIR)
-    logging.info("界面地址：%s", url)
+    logging.info("Local UI http://127.0.0.1:%s/", port)
     threading.Thread(target=vision.warm_up, daemon=True).start()  # 后台预加载 OCR 模型
 
     if not windowed:
@@ -151,13 +171,17 @@ def main() -> None:
     engine = app.state.engine
     try:
         import webview
-        win = webview.create_window(TITLE, url, width=1400, height=900, min_size=(900, 600), text_select=True)
+        win = webview.create_window(window_title(), url, width=1400, height=900, min_size=(900, 600), text_select=True)
+
+        app.state.language_changed = lambda: win.set_title(window_title())
 
         def on_closing():
             running = engine.running
             text = ("流程正在运行。关闭窗口会停止流程并退出 InstrUser_VeloSpectra。\n\n确定关闭吗？" if running else
                     "关闭 InstrUser_VeloSpectra？\n\n没有保存的配置修改会丢失。")
-            hwnd = user32.FindWindowW(None, TITLE)
+            text = i18n.select(text, "A flow is running. Close this window and stop the flow?" if running
+                               else "Exit InstrUser_VeloSpectra? Unsaved changes will be lost.")
+            hwnd = user32.FindWindowW(None, window_title())
             if msgbox(text, MB_OKCANCEL | MB_ICONWARNING, hwnd) != IDOK:
                 return False
             engine.remote_off(quiet=True)
@@ -169,8 +193,10 @@ def main() -> None:
         webview.start(private_mode=False, storage_path=os.path.join(LOG_DIR, "..", "webview"))
     except Exception as e:   # 没有 WebView2 运行库等：退回浏览器
         logging.exception("独立窗口打开失败")
-        msgbox(f"无法打开程序窗口（{e}）。\n\n将改用浏览器打开界面。关闭本提示后，请不要关闭任务栏里的 InstrUser_VeloSpectra。\n"
-               "如需独立窗口，请安装 Microsoft Edge WebView2 运行库。")
+        msgbox(i18n.select(f"无法打开程序窗口（{e}）。\n\n将改用浏览器打开界面。关闭本提示后，请不要关闭任务栏里的 InstrUser_VeloSpectra。\n"
+               "如需独立窗口，请安装 Microsoft Edge WebView2 运行库。",
+               f"Could not open the desktop window ({e}). Opening the app in your browser. "
+               "Keep InstrUser_VeloSpectra running and install Microsoft Edge WebView2 for the desktop window."))
         open_browser(url)
         while True:
             time.sleep(3600)

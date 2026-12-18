@@ -5,6 +5,10 @@
 !/.github/
 !/LICENSE
 !/README.md
+!/README.zh-CN.md
+!/THIRD_PARTY_NOTICES.zh-CN.md
+!/InstrUser_VeloSpectra User Guide.md
+!/InstrUser_VeloSpectra User Guide.docx
 !/THIRD_PARTY_NOTICES.md
 !/InstrUser_VeloSpectra 使用说明书.md
 !/InstrUser_VeloSpectra 使用说明书.docx
@@ -24,6 +28,7 @@
 !/backend/tests/
 !/backend/*.ps1
 !/backend/README.md
+!/backend/README.zh-CN.md
 !/backend/requirements*.txt
 !/backend/main.py
 !/backend/InstrUser_VeloSpectra.spec
@@ -33,10 +38,13 @@
 !/backend/version_info.txt
 /virtual instruments/*
 !/virtual instruments/README.md
+!/virtual instruments/README.zh-CN.md
 !/virtual instruments/src/
 /virtual instruments/src/icons/
 /examples/*
 !/examples/InstrUser_VeloSpectra-*-Examples.json
+!/examples/InstrUser_VeloSpectra-*-Examples-zh-CN.json
+!/examples/InstrUser_VeloSpectra-*-Examples-en-US.json
 /backend/tests/*.json
 !/backend/tests/contour_config.json
 !/backend/tests/curve_config.json

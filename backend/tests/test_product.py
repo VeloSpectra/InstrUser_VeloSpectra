@@ -34,10 +34,12 @@ class DistributionTests(unittest.TestCase):
         self.assertIn(LICENSE_ID, html)
         self.assertIn("aboutApp", html)
         for link, source in [("legal/LICENSE.txt", "LICENSE"),
-                             ("legal/THIRD_PARTY_NOTICES.txt", "THIRD_PARTY_NOTICES.md"),
+                             ("legal/THIRD_PARTY_NOTICES.zh-CN.txt", "THIRD_PARTY_NOTICES.zh-CN.md"),
                              ("lib/Drawflow-LICENSE.txt", "frontend/lib/Drawflow-LICENSE.txt")]:
             self.assertIn(f'href="{link}"', html)
             self.assertEqual((ui / link).read_bytes(), (root / source).read_bytes())
+        self.assertEqual((ui / "legal/THIRD_PARTY_NOTICES.txt").read_bytes(),
+                         (root / "THIRD_PARTY_NOTICES.md").read_bytes())
         self.assertIn("Jero Soler", (ui / "lib/Drawflow-LICENSE.txt").read_text(encoding="utf8"))
         self.assertIn("END OF TERMS AND CONDITIONS", (root / "LICENSE").read_text(encoding="utf8"))
 

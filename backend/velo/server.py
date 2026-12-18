@@ -8,7 +8,8 @@ from __future__ import annotations
 import logging
 import os
 import time
-from typing import Any
+from typing import Any, Literal
+from . import i18n
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -23,6 +24,10 @@ from .diagnostics import Tester
 from functools import wraps
 
 log = logging.getLogger("velo")
+
+
+class LanguageRequest(BaseModel):
+    choice: Literal["auto", "zh-CN", "en-US"]
 
 
 class Target(BaseModel):
@@ -109,6 +114,24 @@ def create_app(token: str, static_dir: str | None, log_dir: str | None = None) -
             return window.resolve(t.model_dump(exclude_none=True))
         except LookupError as e:
             raise HTTPException(404, str(e))
+
+    @app.get("/api/language")
+    def language():
+        return i18n.status()
+
+    @app.post("/api/language")
+    def change_language(req: LanguageRequest):
+        try:
+            result = i18n.save(req.choice)
+        except OSError:
+            raise HTTPException(500, i18n.select("无法保存本机语言设置", "Could not save the local language preference."))
+        callback = getattr(app.state, "language_changed", None)
+        if callback:
+            try:
+                callback()
+            except Exception:
+                log.exception("Could not refresh window title")
+        return result
 
     @app.get("/api/health")
     def health() -> dict:
@@ -290,8 +313,11 @@ def create_app(token: str, static_dir: str | None, log_dir: str | None = None) -
         to = mailer.recipients(req.to)
         t0 = time.perf_counter()
         try:
-            mailer.send(req.settings, to, "【InstrUser_VeloSpectra】测试邮件",
-                        f"这是一封测试邮件，发送时间 {time.strftime('%Y-%m-%d %H:%M:%S')}。\n能收到说明邮件服务器设置正确。\n\n—— InstrUser_VeloSpectra")
+            now = time.strftime("%Y-%m-%d %H:%M:%S")
+            mailer.send(req.settings, to,
+                        i18n.select("【InstrUser_VeloSpectra】测试邮件", "[InstrUser_VeloSpectra] Test email"),
+                        i18n.select(f"这是一封测试邮件，发送时间 {now}。\n能收到说明邮件服务器设置正确。\n\n—— InstrUser_VeloSpectra",
+                                    f"Test sent at {now}.\nThis message confirms that outgoing email is working.\n\n—— InstrUser_VeloSpectra"))
         except mailer.MailError as e:
             return {"ok": False, "error": str(e)}
         return {"ok": True, "to": to, "ms": round((time.perf_counter() - t0) * 1000)}
