@@ -1,5 +1,6 @@
 """Collect calibration images only from a new local instance of a known Tk simulator."""
 import argparse
+from english_spec import decode as decode_spec, message as english_message, display_report, language, ui
 import ctypes
 from ctypes import wintypes
 import hashlib
@@ -20,9 +21,9 @@ from velospectra import load_backend
 
 
 SOURCES = {
-    "common":"35e23e6dbe24e00ea34e7d94e452873446127953d9b593cc8118a0541c9da8f6",
-    "spectrometer":"f1a2ca47e4b43d4f445148651732d2bfe9bbbac3f458d16dbb74a024647efd54",
-    "magnet":"f5572a298e050273bcc6ac89a973967c8950e87958912c5a9e919cc062c2131d"
+    "common":"4ad4ed64ec19262da3164b592174669dd289f94919ffb79046723b4552724b97",
+    "spectrometer":"8338359a5a03b0d5ac81e45b158f075219b2781600c180dafb2405cac6649dfe",
+    "magnet":"1ba3670946d62173de562f9f310114cf046b044610de9a5f3a0b2cade3e047a9"
 }
 
 
@@ -45,7 +46,8 @@ def collect(args):
     import win32gui as wg,win32process as wp,win32con as wc
     import cv2
     from survey import verified_frame
-    simulator(args.source,"common")
+    # The original spectrometer template in both languages was captured in English.
+    simulator(args.source,"common").LANGUAGE = "en-US" if args.app=="spectrometer" else args.lang
     driver = simulator(args.source,args.app)
     dest = args.output
     dest.mkdir(parents=True,exist_ok=False)
@@ -215,8 +217,8 @@ def collect(args):
 
 def create_demo(args,dest,frames):
     """Apply bundled calibrations only to this run of the specified known simulator."""
-    asset = Path(__file__).resolve().parent.parent/"assets"/(args.app+".json")
-    spec = json.loads(asset.read_text(encoding="utf-8"))
+    asset = Path(__file__).resolve().parent.parent/"assets"/(args.app+(".en-US" if args.lang=="en-US" else "")+".json")
+    spec = decode_spec(json.loads(asset.read_text(encoding="utf-8")))
     inst = spec["instruments"][0]
     expected = {"spectra":[1182,772],"dialog":[337,185],"magnet":[1202,812]}
     for page in inst["pages"]:
@@ -258,7 +260,9 @@ def create_demo(args,dest,frames):
     result=subprocess.run(cmd,capture_output=True,encoding="utf-8")
     require(result.returncode==0, result.stderr.strip() or "标定生成失败")
     report=json.loads(result.stdout)
-    reference=[(0,"正向 (+)"),(-500,"正向 (+)"),(500,"正向 (+)"),(500,"反向 (−)")]
+    reference=[(0,"Forward (+)"),(-500,"Forward (+)"),(500,"Forward (+)"),(500,"Reverse (−)")]
+    if args.lang=="zh-CN":
+        reference=[(0,"正向 (+)"),(-500,"正向 (+)"),(500,"正向 (+)"),(500,"反向 (−)")]
     frames=[report["offline"]]+[r["result"] for r in report["retests"]]
     require(len(frames)==len(reference),"磁场复测帧数量有误")
     for frame,(value,polarity) in zip(frames,reference):
@@ -273,15 +277,20 @@ def create_demo(args,dest,frames):
     candidate.rename(target)
     report["output"]=str(target)
     report["verified_states"]=len(frames)
-    print(json.dumps(report,ensure_ascii=False,indent=2))
+    print(json.dumps(display_report(report),ensure_ascii=False,indent=2))
 
 
 if __name__=="__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--lang",choices=("zh-CN","en-US"),default=language(),
+                   help=ui("选择模拟器模板语言，光谱仪标定使用原版英文窗口","Template language. The reference spectrometer uses its original English layout."))
     p.add_argument("app",choices=("spectrometer","magnet"))
     p.add_argument("--backend",required=True)
     p.add_argument("--source",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
-    p.add_argument("--project",action="store_true",help="按已验证布局生成只读流程示例")
+    p.add_argument("--project",action="store_true",help=ui("按已验证布局生成只读流程示例", "Generate a read-only example for a verified layout"))
     p.add_argument("--seed",type=int,default=71)
-    collect(p.parse_args())
+    try:
+        collect(p.parse_args())
+    except (ValueError, RuntimeError, OSError) as exc:
+        sys.exit(english_message(exc))

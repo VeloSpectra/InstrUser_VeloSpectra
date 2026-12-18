@@ -1,5 +1,6 @@
 """Execute selected read-only diagrams against one or two isolated simulators."""
 import argparse
+from english_spec import decode as decode_spec, message as english_message, display_report, language, ui
 from copy import deepcopy
 import hashlib
 import json
@@ -39,7 +40,8 @@ def launch(args,model,ready,shutdown,display):
     from simulator import simulator
     import tkinter as tk
     from tkinter import ttk
-    simulator(args.source,"common")
+    # The original spectrometer template in both languages was captured in English.
+    simulator(args.source,"common").LANGUAGE = "en-US" if model=="spectrometer" else args.lang
     driver=simulator(args.source,model)
     random.seed(71)
     root=tk.Tk()
@@ -131,7 +133,7 @@ def test(args,project=None):
                 if "counts" in rule:
                     require(isinstance(rule["counts"],dict) and rule["counts"] and
                             set(rule["counts"])<=ids,"读取计数检查引用了未知输出")
-    meta=dict(app=args.app,current=args.current,capture="只读后台窗口",project_sha256=identity,
+    meta=dict(app=args.app,current=args.current,capture="Read-only background capture",project_sha256=identity,
               requested=args.flow,checks_sha256=fingerprint(checks) if checks else None)
     if args.app in ("magnet","joint"):
         meta.update(field_mt=getattr(args,"field_mt",0),reverse=getattr(args,"reverse",False))
@@ -186,7 +188,8 @@ def test(args,project=None):
                 frames.model=model
                 frames.values=dict(zip(MODEL_KEYS[model],display[:])) if img is not None else {}
                 if "vs_polarityNow" in frames.values:
-                    frames.values["vs_polarityNow"] = "反向 (−)" if frames.values["vs_polarityNow"] else "正向 (+)"
+                    labels = ("Forward (+)", "Reverse (−)") if args.lang=="en-US" else ("正向 (+)", "反向 (−)")
+                    frames.values["vs_polarityNow"] = labels[bool(frames.values["vs_polarityNow"])]
                 return img
             finally:
                 lock.release()
@@ -212,7 +215,7 @@ def test(args,project=None):
                     match = value == expected
                     if frames.model=="magnet" and oid in ("vs_fieldNow","vs_completion"):
                         # One pixel of the fixed reference simulator, never a configurable relaxation.
-                        limit = 5.0 if oid=="vs_fieldNow" else 100/556
+                        limit = 5.0 if oid=="vs_fieldNow" else 100/(535 if args.lang=="en-US" else 556)
                         match = type(value) in (int,float) and abs(value-expected)<=limit
                         row["pixel_limit"]=limit
                     self.comparisons.append(dict(row,model=frames.model,display=expected,match=match))
@@ -258,17 +261,19 @@ def test(args,project=None):
 
 
 def arguments(p):
+    p.add_argument("--lang",choices=("zh-CN","en-US"),default=language(),
+                   help=ui("选择模拟器模板语言，光谱仪标定使用原版英文窗口","Template language. The reference spectrometer uses its original English layout."))
     p.add_argument("app",choices=("spectrometer","magnet","joint"))
     p.add_argument("project",type=Path)
-    p.add_argument("--flow",action="append",required=True,help="要测试的只读流程名，可以重复")
+    p.add_argument("--flow",action="append",required=True,help=ui("要测试的只读流程名，可以重复", "Name of a read-only flow to test. Repeat as needed."))
     p.add_argument("--source",required=True,type=Path)
     p.add_argument("--backend",required=True)
     p.add_argument("--timeout",type=int,default=60)
-    p.add_argument("--current",type=float,default=.5,help="MagCtrl 模型初始电流，单位 A")
-    p.add_argument("--field-mt",type=int,default=0,help="磁场模拟器未提交的滑块预设值，单位 mT")
-    p.add_argument("--reverse",action="store_true",help="将独立模拟器的极性设为反向")
-    p.add_argument("--report",type=Path,help="写入新的 JSON 验证日志")
-    p.add_argument("--checks",type=Path,help="独立核对寄存器、采集次数和逐行读数的规则")
+    p.add_argument("--current",type=float,default=.5,help=ui("MagCtrl 模型初始电流，单位 A", "Initial MagCtrl current in A"))
+    p.add_argument("--field-mt",type=int,default=0,help=ui("磁场模拟器未提交的滑块预设值，单位 mT", "Uncommitted slider position in mT"))
+    p.add_argument("--reverse",action="store_true",help=ui("将独立模拟器的极性设为反向", "Select reverse polarity in the isolated simulator"))
+    p.add_argument("--report",type=Path,help=ui("写入新的 JSON 验证日志", "Write a new JSON verification log"))
+    p.add_argument("--checks",type=Path,help=ui("独立核对寄存器、采集次数和逐行读数的规则", "Independent checks for registers, sample counts and rows"))
 
 
 if __name__=="__main__":
@@ -280,8 +285,8 @@ if __name__=="__main__":
         result=test(args)
         if args.report:
             save(args.report,result)
-        print(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False))
+        print(json.dumps(display_report(result),ensure_ascii=False,indent=2,allow_nan=False))
         if not result["ok"]:
             sys.exit(1)
     except (EOFError,RuntimeError,ValueError,OSError,KeyError,TypeError,ImportError,LookupError,AttributeError) as e:
-        sys.exit("验证失败 "+(str(e) or "模拟器进程提前退出"))
+        sys.exit("Validation failed: "+(english_message(e) or "Simulator closed early"))
