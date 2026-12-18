@@ -1,0 +1,434 @@
+{
+  "instruments": [
+    {
+      "key": "spectra",
+      "name": "SpectraLab 3000 Spectrometer",
+      "pages": [
+        {
+          "key": "main",
+          "image": "spectra.png",
+          "labels": [
+            [
+              16,
+              123,
+              132,
+              22
+            ],
+            [
+              15,
+              494,
+              137,
+              20
+            ]
+          ],
+          "commands": [
+            {
+              "key": "startScan",
+              "name": "Start continuous acquisition",
+              "rect": [
+                9,
+                56,
+                83,
+                23
+              ]
+            },
+            {
+              "key": "single",
+              "name": "Single acquisition",
+              "rect": [
+                108,
+                60,
+                71,
+                17
+              ]
+            },
+            {
+              "key": "stopScan",
+              "name": "Stop acquisition",
+              "rect": [
+                194,
+                56,
+                82,
+                23
+              ]
+            }
+          ],
+          "inputs": [
+            {
+              "key": "integration",
+              "name": "Integration time (ms)",
+              "label": [
+                16,
+                123,
+                132,
+                22
+              ],
+              "box": [
+                160,
+                125,
+                65,
+                19
+              ],
+              "min": 1,
+              "max": 10000,
+              "confirm": "Enter"
+            },
+            {
+              "key": "mode",
+              "name": "Measurement mode",
+              "type": "Drop-down",
+              "label": [
+                582,
+                57,
+                46,
+                20
+              ],
+              "box": [
+                634,
+                57,
+                128,
+                20
+              ],
+              "trigger": [
+                765,
+                56,
+                16,
+                22
+              ],
+              "list": {
+                "image": "spectra_combo0.png",
+                "origin": [
+                  631,
+                  81
+                ],
+                "separate": true,
+                "rect": [
+                  1,
+                  1,
+                  151,
+                  56
+                ],
+                "options": [
+                  "Scope (counts)",
+                  "Absorbance (AU)",
+                  "Transmittance (%)"
+                ],
+                "widths": [
+                  112
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "key": "peak",
+              "name": "Peak wavelength (nm)",
+              "label": [
+                15,
+                494,
+                137,
+                20
+              ],
+              "box": [
+                158,
+                497,
+                85,
+                17
+              ]
+            },
+            {
+              "key": "intensity",
+              "name": "Peak intensity",
+              "label": [
+                16,
+                518,
+                98,
+                20
+              ],
+              "box": [
+                158,
+                520,
+                85,
+                17
+              ]
+            },
+            {
+              "key": "fwhm",
+              "name": "FWHM (nm)",
+              "label": [
+                16,
+                542,
+                83,
+                19
+              ],
+              "box": [
+                158,
+                543,
+                85,
+                17
+              ]
+            },
+            {
+              "key": "total",
+              "name": "Integrated counts",
+              "label": [
+                16,
+                564,
+                121,
+                20
+              ],
+              "box": [
+                158,
+                566,
+                85,
+                17
+              ]
+            },
+            {
+              "key": "curve",
+              "type": "Spectrum",
+              "name": "Spectrum trace",
+              "label": [
+                725,
+                94,
+                83,
+                21
+              ],
+              "box": [
+                383,
+                119,
+                775,
+                489
+              ],
+              "ticks": {
+                "x": [
+                  364,
+                  611,
+                  812,
+                  21
+                ],
+                "y": [
+                  341,
+                  119,
+                  40,
+                  486
+                ]
+              },
+              "samples": 256,
+              "compare": [
+                {
+                  "quantity": "Peak",
+                  "ref": "intensity",
+                  "tolerance": 450
+                },
+                {
+                  "quantity": "FWHM",
+                  "ref": "fwhm",
+                  "tolerance": 4
+                }
+              ]
+            }
+          ],
+          "menus": [
+            {
+              "key": "openSetup",
+              "name": "Open device settings",
+              "rect": [
+                116,
+                32,
+                51,
+                17
+              ],
+              "steps": [
+                {
+                  "image": "setup.png",
+                  "separate": true,
+                  "class": "#32768",
+                  "rect": [
+                    20,
+                    4,
+                    115,
+                    18
+                  ],
+                  "text": "Device Settings..."
+                }
+              ]
+            },
+            {
+              "key": "scopeMode",
+              "name": "Choose counts mode",
+              "rect": [
+                116,
+                32,
+                51,
+                17
+              ],
+              "steps": [
+                {
+                  "image": "setup.png",
+                  "separate": true,
+                  "class": "#32768",
+                  "rect": [
+                    21,
+                    25,
+                    138,
+                    18
+                  ],
+                  "text": "Measurement Mode"
+                },
+                {
+                  "image": "modes.png",
+                  "class": "#32768",
+                  "separate": true,
+                  "rect": [
+                    22,
+                    5,
+                    92,
+                    17
+                  ],
+                  "text": "Scope (counts)"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "dialog",
+          "name": "Device settings",
+          "type": "Dialog",
+          "parent": "main",
+          "image": "dialog.png",
+          "labels": [
+            [
+              11,
+              48,
+              92,
+              22
+            ],
+            [
+              11,
+              83,
+              155,
+              19
+            ]
+          ],
+          "enter": "openSetup",
+          "exit": "cancel",
+          "commands": [
+            {
+              "key": "cancel",
+              "name": "Cancel and return",
+              "rect": [
+                184,
+                146,
+                61,
+                23
+              ]
+            }
+          ],
+          "inputs": [
+            {
+              "key": "trigger",
+              "name": "Trigger mode",
+              "type": "Drop-down",
+              "label": [
+                11,
+                48,
+                92,
+                22
+              ],
+              "box": [
+                174,
+                48,
+                127,
+                22
+              ],
+              "trigger": [
+                306,
+                48,
+                14,
+                22
+              ],
+              "list": {
+                "image": "dialog_combo0.png",
+                "origin": [
+                  171,
+                  73
+                ],
+                "separate": true,
+                "rect": [
+                  1,
+                  1,
+                  151,
+                  56
+                ],
+                "options": [
+                  "Software",
+                  "External rising",
+                  "External falling"
+                ],
+                "widths": [
+                  92
+                ]
+              }
+            },
+            {
+              "key": "temperature",
+              "name": "Detector temperature (°C)",
+              "label": [
+                11,
+                83,
+                155,
+                19
+              ],
+              "box": [
+                174,
+                82,
+                72,
+                19
+              ],
+              "confirm": [
+                257,
+                146,
+                60,
+                23
+              ],
+              "min": -20,
+              "max": 25
+            }
+          ]
+        }
+      ],
+      "errors": [
+        {
+          "key": "rangeError",
+          "name": "Integration time warning",
+          "keyword": "Integration time must be between"
+        }
+      ]
+    }
+  ],
+  "flows": {
+    "Read spectrum results": [
+      {
+        "read": "peak"
+      },
+      {
+        "read": "intensity"
+      },
+      {
+        "read": "fwhm"
+      },
+      {
+        "read": "total"
+      },
+      {
+        "curve": [
+          "curve",
+          "X array",
+          "Y array"
+        ]
+      }
+    ]
+  }
+}
