@@ -19,6 +19,9 @@ try {
     $env:INSTRUSER_ADMIN = [int]$Admin.IsPresent
     Copy-Item -LiteralPath "..\LICENSE" -Destination "..\frontend\legal\LICENSE.txt"
     Copy-Item -LiteralPath "..\THIRD_PARTY_NOTICES.md" -Destination "..\frontend\legal\THIRD_PARTY_NOTICES.txt"
+    Copy-Item -LiteralPath "..\THIRD_PARTY_NOTICES.zh-CN.md" -Destination "..\frontend\legal\THIRD_PARTY_NOTICES.zh-CN.txt"
+    & $py -B -X utf8 tools/languages.py
+    if ($LASTEXITCODE -ne 0) { throw "Translation catalog validation failed" }
     & $py -B -X utf8 -m PyInstaller --noconfirm --workpath "$stage\work" --distpath "$stage\payload" "$app.spec" *> "$stage\pack.log"
     $rc = $LASTEXITCODE
     Get-Content "$stage\pack.log" -Tail 12
