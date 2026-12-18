@@ -2,9 +2,9 @@
 """Assets shared by the Windows bundle and the source archive."""
 
 FRONTEND = (
-    "index.html", "flow_editor.css", "flow_editor.js", "object_manager.js",
+    "index.html", "locales/en-US.json", "locales/offline.js", "locales/zh-CN.json", "localize.js", "flow_editor.css", "flow_editor.js", "object_manager.js",
     "object_tools.css", "object_tools.js", "workbench.js", "img/favicon.png",
-    "legal/LICENSE.txt", "legal/THIRD_PARTY_NOTICES.txt",
+    "legal/LICENSE.txt", "legal/THIRD_PARTY_NOTICES.zh-CN.txt", "legal/THIRD_PARTY_NOTICES.txt",
     "lib/Drawflow-LICENSE.txt", "lib/drawflow.min.css", "lib/drawflow.min.js",
 )
 

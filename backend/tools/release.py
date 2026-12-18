@@ -24,8 +24,8 @@ DIST = BACKEND / "dist"
 PORTABLE = DIST / f"{TAG}-Windows.zip"
 SOURCE = DIST / f"{TAG}-source.zip"
 SETUP = DIST / f"{APP}-Setup-{VERSION}.exe"
-EXAMPLE = ROOT / "examples" / f"{TAG}-Examples.json"
-MANUAL = ROOT / f"{APP} 使用说明书.docx"
+EXAMPLES = [ROOT / "examples" / f"{TAG}-Examples-{language}.json" for language in ("zh-CN","en-US")]
+MANUALS = [ROOT / f"{APP} {title}.docx" for title in ("使用说明书","User Guide")]
 NOTES = ROOT / "docs" / f"{TAG}.md"
 SKILL = ROOT / "create-instruser-velospectra-project"
 
@@ -62,10 +62,12 @@ def project_files():
              "backend/build.ps1", "backend/build_objects.ps1", "backend/test_phase1.ps1",
              "backend/installer.iss", "backend/ChineseSimplified.isl",
              "backend/version_info.txt", f"backend/{APP}.spec", f"backend/{APP}.ico")}
-    files.update([NOTES, EXAMPLE, MANUAL, MANUAL.with_suffix(".md")])
+    files.update([NOTES, *EXAMPLES, *MANUALS, *(doc.with_suffix(".md") for doc in MANUALS)])
+    files.update(ROOT / path for path in ("README.zh-CN.md","backend/README.zh-CN.md",
+        "virtual instruments/README.zh-CN.md","THIRD_PARTY_NOTICES.zh-CN.md"))
     files.update(frontend_files(ROOT))
     for pattern in ("backend/velo/*.py", "backend/tools/*.py", "backend/tests/*.py",
-                    "backend/tests/*.cjs", "docs/img/*.png", "virtual instruments/src/*.py",
+                    "backend/tests/*.cjs", "docs/zh-CN/img/*.png", "docs/en-US/img/*.png", "virtual instruments/src/*.py",
                     "virtual instruments/src/build.ps1"):
         files.update(ROOT.glob(pattern))
     tests = BACKEND / "tests"
@@ -77,7 +79,9 @@ def project_files():
                   "instruments.json", "cover.json"))
     files.update(SKILL / name for name in ("SKILL.md", "agents/openai.yaml",
                                           "assets/magnet.json", "assets/spectrometer.json"))
-    files.update(SKILL.glob("references/*.md"))
+    files.update(SKILL.glob("references/**/*.md"))
+    files.update(SKILL.glob("Guide.*.md"))
+    files.update(SKILL.glob("assets/*.en-US.json"))
     files.update(SKILL.glob("scripts/*.py"))
     for path in files:
         require(path.is_file() and path.resolve() == path.absolute(), f"Missing or linked source: {path}")
@@ -143,7 +147,7 @@ def collect_licenses(app):
 def prepare():
     require((PAYLOAD / (APP + ".exe")).is_file(), "Compile the application first")
     check_plugins(PAYLOAD)
-    for src, label in (("LICENSE", "LICENSE.txt"), ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.txt")):
+    for src, label in (("LICENSE", "LICENSE.txt"), ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.txt"), ("THIRD_PARTY_NOTICES.zh-CN.md","THIRD_PARTY_NOTICES.zh-CN.txt")):
         require((ROOT / src).read_bytes() == (PAYLOAD / "_internal/frontend/legal" / label).read_bytes(),
                 f"Out-of-date UI: {src}")
         shutil.copyfile(ROOT / src, PAYLOAD / label)
@@ -151,9 +155,10 @@ def prepare():
     source_archive()
     (PAYLOAD / "source").mkdir(exist_ok=True)
     shutil.copyfile(SOURCE, PAYLOAD / "source" / SOURCE.name)
-    for f in (EXAMPLE, MANUAL, NOTES):
+    for f in (*EXAMPLES, *MANUALS, NOTES):
         shutil.copyfile(f, PAYLOAD / f.name)
-    shutil.copyfile(EXAMPLE, DIST / EXAMPLE.name)
+    for example in EXAMPLES:
+        shutil.copyfile(example, DIST / example.name)
     require(not any((PAYLOAD / n).exists() for n in ("logs", "webview")), "Use clean staging")
     check_plugins(PAYLOAD)
     write_zip(PORTABLE, (p for p in PAYLOAD.rglob("*") if p.is_file()), PAYLOAD.parent)
@@ -165,7 +170,7 @@ def prepare():
 
 
 def checksums(setup):
-    files = [SOURCE, PORTABLE, DIST / EXAMPLE.name] + ([SETUP] if setup else [])
+    files = [SOURCE, PORTABLE, *(DIST / example.name for example in EXAMPLES)] + ([SETUP] if setup else [])
     lines = []
     for file in files:
         with file.open("rb") as stream:
