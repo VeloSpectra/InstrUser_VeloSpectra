@@ -23,7 +23,7 @@ from velospectra import load_backend
 SOURCES = {
     "common":"4ad4ed64ec19262da3164b592174669dd289f94919ffb79046723b4552724b97",
     "spectrometer":"8338359a5a03b0d5ac81e45b158f075219b2781600c180dafb2405cac6649dfe",
-    "magnet":"1ba3670946d62173de562f9f310114cf046b044610de9a5f3a0b2cade3e047a9"
+    "magnet":"b0126fecdbc28b52674439df8c900744e585711e9b5f8ae38789d456fb797830"
 }
 
 
