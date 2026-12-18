@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>InstrUser_VeloSpectra 1.4.0 · 仪器自动化配置</title>
+<title>InstrUser_VeloSpectra 1.4.2 · 仪器自动化配置</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="stylesheet" href="lib/drawflow.min.css">
 <script src="lib/drawflow.min.js"></script>
@@ -225,7 +225,7 @@ header{flex-wrap:wrap;height:auto}
 </header>
 <dialog id="aboutApp" aria-labelledby="aboutTitle">
   <form method="dialog"><button autofocus>关闭</button></form>
-  <h2 id="aboutTitle">InstrUser_VeloSpectra 1.4.0</h2>
+  <h2 id="aboutTitle">InstrUser_VeloSpectra 1.4.2</h2>
   <p>仪器自动化配置与流程执行<br>Copyright © 2026 InstrUser_VeloSpectra contributors</p>
   <p>本项目原创代码按 GNU GPL 第 3 版（GPL-3.0-only）发布。你可以依照许可证使用、修改和再分发。在适用法律允许的范围内，本软件不提供任何担保。对应源码和构建脚本见程序目录下的 source 文件夹。第三方组件沿用各自的许可证。</p>
   <p><a target="licenseText" href="legal/LICENSE.txt">GNU GPL 第 3 版全文</a>
@@ -3877,7 +3877,7 @@ function flowsUsing(ids) {
 const SETTINGS_DEFAULT = {
   smtp_host: "", smtp_port: "465", smtp_enc: "SSL", smtp_user: "", smtp_from: "",
   imap_host: "", imap_port: "993", imap_enc: "SSL", imap_same: "是", imap_user: "", imap_folder: "INBOX", imap_every: "30", imap_from: "",
-  english_input: "是", hotkey: "Ctrl+Q", keywords: "Error, Failure", retries: "3", threshold: "0.9", hang_s: "30",
+  english_input: "是", block_input: "是", hotkey: "Ctrl+Q", keywords: "Error, Failure", retries: "3", threshold: "0.9", hang_s: "30",
 };
 state.settings = { ...SETTINGS_DEFAULT };
 const SETTING_FIELDS = [
@@ -3900,7 +3900,8 @@ const SETTING_FIELDS = [
   ["hotkey", "紧急停止热键", "text", "任何时候按下立即停止所有键鼠动作"],
   ["keywords", "默认报错关键字", "text", "用逗号分隔，大小写不敏感；新建的报错对象默认使用"],
   ["english_input", "运行时切换英文输入", "select:是,否", "流程启动和单次对象操作时，尝试将仪器窗口切到英文输入，结束后恢复。不更改 Windows 默认输入法。"],
-  ["retries", "识别失败重试次数", "number"],
+  ["block_input", "操作瞬间屏蔽键鼠", "select:是,否", "每次点击、拖动、键入的瞬间（通常不到 1 秒）暂时屏蔽你的鼠标和键盘，防止误碰打断操作，做完立即恢复。屏蔽期间急停热键仍然有效。选“否”时普通点击和键入不屏蔽，被打断后等鼠标静止再重试；下拉列表、菜单展开和滑块拖动期间始终屏蔽。"],
+  ["retries", "识别失败重试次数", "number", "也用于点击被鼠标或其它窗口打断后的重试次数"],
   ["threshold", "默认相似度阈值", "number", "0–1，越大越严格。用于图形模板匹配，区域 OCR 的文字置信度单独判断。"],
   ["hang_s", "“无响应”判定时间(秒)", "number"],
 ];
