@@ -1,25 +1,25 @@
-# InstrUser_VeloSpectra 1.3.0 第三方软件与授权声明
+# Third-party software and notices for InstrUser_VeloSpectra 1.4.0
 
-2026-12-16
+Bilingual release dated December 17, 2026.
 
-本项目的原创程序按 GNU GPL 第 3 版（仅此版本）发布。完整条款见 LICENSE。第三方程序、模型、运行库、图标和仪器界面的权利归各自权利人所有，以下清单不改变其许可。发布目录 licenses 内列出本次构建的组件版本、来源及从安装包提取的许可和版权文件。若上游文件涵盖多个可选组件，其说明不等于每一项均已装入本版。
+The original program is released under GNU GPL version 3 only. See LICENSE for the complete terms. Programs, models, runtimes, icons and instrument interfaces remain subject to their respective owners' rights and licenses. The licenses directory in the distribution records component versions, sources and the copyright and license files collected from installed packages. Upstream notices may cover optional components absent from this build.
 
-## 编辑器与桌面窗口
+## Editor and desktop window
 
-- Drawflow 的 JS 和 CSS 由 Jero Soler 发布，Copyright (c) 2020 Jero Soler，MIT。全文见 frontend/lib/Drawflow-LICENSE.txt 或发布目录 licenses/Drawflow/LICENSE.txt。https://github.com/jerosoler/Drawflow
-- pywebview 使用 BSD 3-Clause。它调用的 Microsoft Edge WebView2 SDK、加载器和运行时适用微软各自的条款。WebView2 Runtime 由 Windows 环境提供。使用系统默认浏览器时可通过 --no-browser 启动本机服务并自行连接。SDK 许可见 https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3856.49/License
-- Python.NET、clr-loader、pywin32 等保留各自声明。Microsoft Visual C++ 运行库受微软再分发条款约束。https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
-- proxy_tools 0.1.0 的包元数据标注 MIT，源码头注明源自 Werkzeug、BSD，(c) 2013 Armin Ronacher，Jonathan Tushman 于 2014 年改编。两项信息均予保留，重新发布前请核实上游授权。https://pypi.org/project/proxy-tools/
+- Drawflow JavaScript and CSS by Jero Soler, Copyright (c) 2020 Jero Soler, MIT. See frontend/lib/Drawflow-LICENSE.txt or licenses/Drawflow/LICENSE.txt. https://github.com/jerosoler/Drawflow
+- pywebview uses BSD 3-Clause. Microsoft terms apply separately to the Microsoft Edge WebView2 SDK, loader and runtime. The host Windows environment supplies WebView2 Runtime. Use --no-browser to start the local service and connect manually with a system browser. SDK license at https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3856.49/License
+- Python.NET, clr-loader and pywin32 retain their respective notices. Microsoft redistribution terms apply to Visual C++ runtimes. https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+- The proxy_tools 0.1.0 package metadata states MIT. Its source header identifies a BSD origin in Werkzeug, (c) 2013 Armin Ronacher, adapted by Jonathan Tushman in 2014. Both statements are retained. Check upstream permissions before redistribution. https://pypi.org/project/proxy-tools/
 
-## 识别与运算
+## Recognition and computation
 
-- OpenCV 及 opencv-python-headless 包装代码分别保留原始声明，见 licenses/opencv-python-headless。开发用 wheel 可能附带 LGPL 控制的 FFmpeg 视频插件。本版 Windows 构建排除 opencv_videoio_ffmpeg*.dll，保留上游原始声明。旧版和自行重新打包的版本应按实际文件另行核查。https://github.com/opencv/opencv-python
-- RapidOCR 与随附的 PaddleOCR 模型按其各自 Apache-2.0 条款使用。检测、分类与识别模型的权利归属和来源见随包 MODEL_LICENSES.md。ONNX Runtime 的 MIT 声明和第三方公告另附。https://github.com/RapidAI/RapidOCR 和 https://github.com/microsoft/onnxruntime
-- Shapely 使用 BSD 许可，所附 GEOS 库适用 LGPL，详见 LICENSE_GEOS。对应上游源码见 https://download.osgeo.org/geos/ 。不得妨碍用户依相应许可替换库或调试其修改。FlatBuffers 使用 Apache-2.0，https://github.com/google/flatbuffers 。NumPy、Pillow、pyclipper 等依上游许可。
-- Python 解释器依 PSF 等条款提供。FastAPI、Starlette、Uvicorn、Pydantic、MSS、psutil 等相关依赖见组件清单。PyInstaller 加载器适用其 GPL 例外，详见 https://pyinstaller.org/en/stable/license.html 。使用 Inno Setup 编译安装程序时还需遵守其构建工具许可。
+- OpenCV and opencv-python-headless wrapper code retain their notices in licenses/opencv-python-headless. Development wheels may include an LGPL FFmpeg video plugin. This Windows build excludes opencv_videoio_ffmpeg*.dll and retains the original notices. Review files separately for earlier or repackaged builds. https://github.com/opencv/opencv-python
+- RapidOCR and the bundled PaddleOCR models use their respective Apache-2.0 terms. See MODEL_LICENSES.md for detection, classification and recognition model sources and rights. ONNX Runtime's MIT license and third-party notices are included separately. https://github.com/RapidAI/RapidOCR and https://github.com/microsoft/onnxruntime
+- Shapely uses BSD terms. Its bundled GEOS library uses the LGPL. See LICENSE_GEOS and https://download.osgeo.org/geos/ for upstream source. Do not impede users' ability to replace libraries or debug modifications under the applicable licenses. FlatBuffers uses Apache-2.0 at https://github.com/google/flatbuffers . NumPy, Pillow, pyclipper and other components retain upstream licenses.
+- The Python interpreter is provided under PSF and related terms. See the components list for FastAPI, Starlette, Uvicorn, Pydantic, MSS, psutil and other dependencies. The PyInstaller bootloader uses its GPL exception at https://pyinstaller.org/en/stable/license.html . Installer builds using Inno Setup are also subject to that build tool's license.
 
-## 分发范围
+## Distribution
 
-使用者自行建立的工程 JSON、实验数据和截图不会仅因使用本程序就自动采用 GPL。未经授权，请勿发布包含第三方受限内容、账号信息或真实仪器现场数据的文件。本项目不授予仪器厂商商标或其软件的再分发权。
+User-created projects, data and screenshots do not automatically become GPL-licensed through use of this program. Do not publish restricted third-party content, accounts or actual instrument data without authorization. No instrument manufacturer trademark or software redistribution rights are granted.
 
-source 文件夹中的源代码包包含项目源码及构建脚本。发布者仍应按实际分发的依赖版本核对许可证兼容性、二进制再分发权限、对应源码提供及其他义务。上游链接仅用于溯源，不能替代必须随附的材料。此清单不是对所有依赖的法律合规认证。
+The source folder contains project source code and build scripts. Distributors must check license compatibility, binary redistribution permissions, corresponding source delivery and other obligations for the versions actually shipped. Upstream links provide provenance and cannot replace required materials. This list does not certify compliance for all dependencies.
