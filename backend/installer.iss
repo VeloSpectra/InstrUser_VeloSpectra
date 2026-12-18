@@ -1,10 +1,10 @@
 ﻿; SPDX-License-Identifier: GPL-3.0-only
 ; Full payload includes corresponding source, notices, examples and manual.
 #define AppName "InstrUser_VeloSpectra"
-#define AppVersion "1.4.0"
+#define AppVersion "1.4.2"
 #define AppExe "InstrUser_VeloSpectra.exe"
 #ifndef Payload
-#define Payload "dist\1.4.0\InstrUser_VeloSpectra"
+#define Payload "dist\1.4.2\InstrUser_VeloSpectra"
 #endif
 
 [Setup]

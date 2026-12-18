@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """截图控件的读数、输入和回读，不包含流程分支。"""
+import contextlib
 import json
 import logging
 import math
@@ -11,7 +12,7 @@ import cv2
 import numpy as np
 
 from . import capture, inputq, vision, window
-from .objects import ObjError, P, RefreshInput, numeric_input, num
+from .objects import ActionCancelled, CANCEL_LIMIT, CANCEL_WAIT, ConfirmFailed, ObjError, P, RefreshInput, numeric_input, num
 from .monitoring import check_sampling
 
 
@@ -415,6 +416,14 @@ def confirmation_rect(ctx, o, frame, box, expected=None):
     return rect
 
 
+def _first_click(h, pos, **kw):
+    """写入的第一下点击。发出前被取消时仪器尚未收到任何输入，交给上层重新定位后重试。"""
+    try:
+        inputq.click(h, *pos, **kw)
+    except inputq.Cancelled as exc:
+        raise ActionCancelled(str(exc)) from exc
+
+
 def press_confirmation(ctx, o, inst, loc, target):
     """在写入窗口内重新识别按钮。确认过程不导航，不重发输入。"""
     hwnd, image, origin, box, _ = loc
@@ -438,14 +447,24 @@ def press_confirmation(ctx, o, inst, loc, target):
 
     try:
         inputq.sleep(.08)
-        recheck()
         x, y, w, h = target
-        inputq.click(hwnd, origin[0]+x+w//2, origin[1]+y+h//2, before_commit=recheck)
+        retries = max(0, int(getattr(ctx, "retries", 0)))
+        for attempt in range(retries + 1):
+            recheck()
+            try:
+                inputq.click(hwnd, origin[0]+x+w//2, origin[1]+y+h//2, before_commit=recheck)
+                break
+            except inputq.Cancelled as exc:
+                # 确认按钮的点击没有发出。画面复核通过后再点一次，不会重复确认。
+                if attempt >= retries:
+                    raise
+                ctx.say("warn", f"「{o['name']}」确认按钮{exc}，等鼠标静止后重试（第 {attempt + 1} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
         if getattr(ctx, "trace", None):
             ctx.trace.row("确认按钮", "已单击一次", True)
     except (ObjError, inputq.InputError, window.win32gui.error, capture.win32ui.error,
             RuntimeError, OSError, cv2.error) as exc:
-        raise ObjError(f"已写入，按钮确认失败：{exc}。请核实实际状态，未自动重试") from exc
+        raise ConfirmFailed(f"已写入，按钮确认失败：{exc}。请核实实际状态，未自动重试") from exc
 
 
 def write_table(ctx, o, inst, loc, data, verify, tolerance, button):
@@ -834,11 +853,15 @@ def dropdown(ctx, o, inst, h, pos, value, box):
     """展开下拉列表并选中 value。出错时只读确认列表是否已收起，无法确认则限制后续操作。"""
     from .menus import PanelSession
     session = PanelSession(ctx, o, inst)
+    mark = ctx.desktop_mark() if hasattr(ctx, "desktop_mark") else None
     try:
-        _select_dropdown(ctx, o, inst, h, pos, value, box, session)
+        # 列表展开期间用户点别处会把列表关掉，所以从展开到选中始终屏蔽用户输入，不受设置开关影响。
+        with inputq.guarded(inputq.inputguard.OPEN_LIMIT, force=True):
+            _select_dropdown(ctx, o, inst, h, pos, value, box, session)
     except (ObjError, inputq.InputError, window.win32gui.error, capture.win32ui.error,
-            capture.mss.exception.ScreenShotError, RuntimeError, OSError, cv2.error):
+            capture.mss.exception.ScreenShotError, RuntimeError, OSError, cv2.error) as failure:
         # 对象测试也必须在归还焦点前收起自己展开的列表。禁止重发选择或盲按 Esc。
+        closed = not session.blocked and not session.waiting and not session.stack   # 列表从未展开
         if not session.blocked and (session.waiting or session.stack):
             closed = False
             if not session.sent and not session.waiting and not session.final_started:
@@ -847,6 +870,9 @@ def dropdown(ctx, o, inst, h, pos, value, box):
                 except (ObjError, inputq.InputError, window.win32gui.error, capture.win32ui.error,
                         capture.mss.exception.ScreenShotError, OSError, RuntimeError, cv2.error):
                     closed = False
+            if not closed and not session.sent and not session.final_started and _list_gone(ctx, h, session, mark):
+                # 别的程序弹出窗口把列表顶掉了：独立列表窗口确实都不在了，按已收起处理。
+                closed = True
             if not closed:
                 if session.sent or ctx._running or hasattr(ctx, "menu_dispatch"):
                     session.block()
@@ -854,9 +880,19 @@ def dropdown(ctx, o, inst, h, pos, value, box):
                     ctx.trace.note("无法确认列表已收起，请切回仪器检查并手动收起。")
             elif ctx.trace and hasattr(ctx.trace, "note"):
                 ctx.trace.note("已确认下拉列表收起。")
+        if closed and not session.sent and not session.final_started and (
+                isinstance(failure, inputq.InputError) or hasattr(ctx, "intruders") and ctx.intruders(mark)):
+            # 键鼠被打断或被新窗口顶掉，选项点击没有发出，列表已确认收起：整个下拉选择可以从头重做。
+            raise ActionCancelled(str(failure)) from failure
         raise
     finally:
         session.release()
+
+
+def _list_gone(ctx, h, session, mark):
+    """只在期间确有别的程序的窗口出现时使用：独立列表窗口全部消失即视为已收起。页内列表无法这样确认。"""
+    from .menus import gone_after_intrusion
+    return bool((P(session.cmd, "展开列表范围") or {}).get("separate")) and gone_after_intrusion(ctx, session, h, mark)
 
 
 def _select_dropdown(ctx, o, inst, h, pos, value, box, session):
@@ -1053,11 +1089,22 @@ def _select_dropdown(ctx, o, inst, h, pos, value, box, session):
             raise Interrupted()
         session.final_started = True
 
-    try:
-        inputq.click(h, *point, menu=current_menu, stamp=current_stamp, before_commit=before_commit)
-    except Interrupted:
-        session.interrupt()
-        raise RefreshInput()
+    retries = max(0, int(getattr(ctx, "retries", 0)))
+    for attempt in range(retries + 1):
+        try:
+            inputq.click(h, *point, menu=current_menu, stamp=current_stamp, before_commit=before_commit)
+            break
+        except Interrupted:
+            session.interrupt()
+            raise RefreshInput()
+        except (inputq.Cancelled, inputq.MenuCancelled) as exc:
+            # 选项的点击没有发出。只是鼠标被移开时，等鼠标静止后原地再点，点击前会重新复核列表内容。
+            session.final_started = False
+            if attempt >= retries or not getattr(exc, "moved", False):
+                # 列表或目标窗口本身变了（被关掉、被遮挡、不是原来的窗口）：不原地重试，交给外层收尾。
+                raise
+            ctx.say("warn", f"「{o['name']}」选择选项时{exc}，等鼠标静止后重试（第 {attempt + 1} 次）")
+            inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
     session.sent = True
     session.confirm_closed()
 
@@ -1193,7 +1240,12 @@ def write_control(ctx, o, inst, value, verify):
         h, img, org, (x, y, w, ht), _ = loc
         px, py = x + w//2, y + ht//2
         if kind in ("开关", "单选"):
-            if read_once(ctx, o, inst, True, loc) == value:
+            try:
+                current = read_once(ctx, o, inst, True, loc)
+            except ObjError as exc:
+                # 只是读当前状态，还没有点击。画面可能正在重绘（窗口刚被重新置前），重新定位后再读。
+                raise ActionCancelled(str(exc)) from exc
+            if current == value:
                 if getattr(ctx, "trace", None):
                     ctx.trace.note("当前值已符合要求，未点击")
                 return
@@ -1216,7 +1268,10 @@ def write_control(ctx, o, inst, value, verify):
         ctx.check_target(inst, h)
         if not checkpoint():
             break
+    # 数字和文本输入：从点击输入框到确认键连续屏蔽用户输入，避免中途被点走焦点。
+    shield = inputq.guarded(2.0) if kind in ("数字", "文本") else contextlib.nullcontext()
     try:
+      with shield:
         if drag:
             travel = drag_slider(ctx, o, inst, loc, fraction, limits if auto_scale else None)
             if verify and P(o, "回读误差") is None:
@@ -1233,19 +1288,29 @@ def write_control(ctx, o, inst, value, verify):
                 if not front or bounds[:2] != org[:2] or frame.shape != img.shape:
                     raise ObjError("滑块所在窗口已变化，已取消点击")
                 check_scale_frame(ctx, o, img, frame, loc[3], limits)
-            inputq.click(h, *pos, before_commit=before_click)
+            _first_click(h, pos, before_commit=before_click)
         else:
-            inputq.click(h, *pos)
+            _first_click(h, pos)
         if kind in ("数字", "文本"):
-            inputq.keys(h, "end", "shift+home", "delete")
-            inputq.type_text(h, str(value))
-            key = {"回车": "enter", "Tab": "tab"}.get(P(o, "确认方式", "回车"))
-            if key:
-                inputq.keys(h, key)
+            try:
+                inputq.keys(h, "end", "shift+home", "delete")
+                inputq.type_text(h, str(value))
+                key = {"回车": "enter", "Tab": "tab"}.get(P(o, "确认方式", "回车"))
+                if key:
+                    inputq.keys(h, key)
+            except inputq.FocusLost as exc:
+                # 确认键还没发出。重新点击输入框、清空后再输入一遍是安全的。
+                raise ActionCancelled(str(exc)) from exc
         if button is not None:
             press_confirmation(ctx, o, inst, loc, button)
         inputq.move_away(h)
+    except inputq.Cancelled as exc:
+        # 滑块拖动在按下前被取消。其余点击各自处理，不会走到这里。
+        raise ActionCancelled(str(exc)) from exc
     except inputq.InputError as exc:
+        if drag:
+            # 拖动中途被打断，鼠标键已松开。滑块设定的是绝对位置，重新找到手柄再拖一次是安全的。
+            raise ActionCancelled(str(exc)) from exc
         raise ObjError(str(exc)) from exc
     if verify:
         inputq.sleep(.4)

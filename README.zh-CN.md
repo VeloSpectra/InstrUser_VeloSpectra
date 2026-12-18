@@ -2,16 +2,16 @@
 
 [English](README.md) · **简体中文**
 
-[下载 1.4.0](https://github.com/VeloSpectra/InstrUser_VeloSpectra/releases/tag/v1.4.0) · [观看三台仪器联动演示视频](https://www.bilibili.com/video/BV1eNUbzGEFf/)
+[下载 1.4.2](https://github.com/VeloSpectra/InstrUser_VeloSpectra/releases/tag/v1.4.2) · [观看三台仪器联动演示视频](https://www.bilibili.com/video/BV1eNUbzGEFf/)
 
-**1.4.0 双语版** · 同一程序支持简体中文和英文。顶部按钮立即切换，全局设置可恢复“跟随系统”。界面语言不会改变已保存的工程内容。若切换了目标仪器软件的显示语言，请先核对标定。开发者请同时维护 frontend/locales 中的两份 JSON，运行 `python backend/tools/languages.py` 更新离线资源。
+**1.4.2 双语版** · 同一程序支持简体中文和英文。顶部按钮立即切换，全局设置可恢复“跟随系统”。界面语言不会改变已保存的工程内容。若切换了目标仪器软件的显示语言，请先核对标定。开发者请同时维护 frontend/locales 中的两份 JSON，运行 `python backend/tools/languages.py` 更新离线资源。
 
-Windows 仪器自动化项目，当前版本 1.4.0。通过窗口截图、OCR、图像匹配和可视化框图控制仪器软件。请先在模拟仪器上核对读数和动作，并确认急停快捷键可用。新工程默认使用 Ctrl+Q。
+Windows 仪器自动化项目，当前版本 1.4.2。通过窗口截图、OCR、图像匹配和可视化框图控制仪器软件。请先在模拟仪器上核对读数和动作，并确认急停快捷键可用。新工程默认使用 Ctrl+Q。
 
 以三台仪器联动为例，可以让运动台依次移动到指定位置，确认到位后采集光谱和光斑峰值。你可以手动标注界面控件、连接框图，也可以让大模型根据截图、操作要求和[工程生成说明](create-instruser-velospectra-project/SKILL.md)生成 JSON，再用桌面程序检查并运行。
 
-- [使用说明书](InstrUser_VeloSpectra%20使用说明书.md) · [可导入的示例工程](examples/InstrUser_VeloSpectra-1.4.0-Examples-zh-CN.json)
-- [五台模拟仪器](virtual%20instruments/README.zh-CN.md) · [后端结构和接口](backend/README.zh-CN.md) · [1.4.0 版本说明](docs/InstrUser_VeloSpectra-1.4.0.md)
+- [使用说明书](InstrUser_VeloSpectra%20使用说明书.md) · [可导入的示例工程](examples/InstrUser_VeloSpectra-1.4.2-Examples-zh-CN.json)
+- [五台模拟仪器](virtual%20instruments/README.zh-CN.md) · [后端结构和接口](backend/README.zh-CN.md) · [1.4.2 版本说明](docs/InstrUser_VeloSpectra-1.4.2.md)
 
 ## 使用便携版
 

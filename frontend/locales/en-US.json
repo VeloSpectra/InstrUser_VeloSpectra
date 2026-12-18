@@ -1,5 +1,5 @@
 {
-  "app.title": "InstrUser_VeloSpectra 1.4.0 · Instrument Automation",
+  "app.title": "InstrUser_VeloSpectra 1.4.2 · Instrument Automation",
   "app.language": "Interface language",
   "app.follow": "System default",
   "app.preference": "Applies immediately on this computer. Restart open simulators to use the new language.",
@@ -4752,5 +4752,8 @@
   "ui.6d5d0487bc3d": "Recapture on that page to update it.",
   "ui.9472a814a097": "Remove all blocks?",
   "ui.1fca62ecca6f": "Add child page",
-  "ui.9e457c47a7c1": "Invalid language preference"
+  "ui.9e457c47a7c1": "Invalid language preference",
+  "ui.07f47aae231f": "Block keyboard and mouse during actions",
+  "ui.24e5d1dba1a5": "Briefly blocks your mouse and keyboard at the moment of each click, drag or keystroke (usually under 1 second) so an accidental touch cannot interrupt the action, then restores them at once. The emergency-stop hotkey still works while blocked. With No, ordinary clicks and typing are not blocked and an interrupted action is retried once the mouse is still; open dropdown lists, open menus and slider drags are always blocked.",
+  "ui.58dd99ed616f": "Also used as the number of retries after a click is interrupted by the mouse or another window"
 }

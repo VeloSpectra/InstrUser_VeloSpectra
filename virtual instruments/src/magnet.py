@@ -96,6 +96,17 @@ class App:
         sm.add_command(label=tr("磁体失超", "Magnet Quench"), command=self.sim_quench)
         sm.add_command(label=tr("电源过温", "Supply Overheat"), command=self.sim_overtemp)
         m.add_cascade(label=tr("模拟故障", "Simulate Fault"), menu=sm)
+        # 多级菜单测试：工具 > 标记 > 通道 > A/B/C。只改状态栏右侧的计数，不影响磁场。
+        t = tk.Menu(m, tearoff=0)
+        mk = tk.Menu(t, tearoff=0)
+        ch = tk.Menu(mk, tearoff=0)
+        for name in "ABC":
+            ch.add_command(label=tr(f"通道 {name}", f"Channel {name}"), command=lambda n=name: self.mark(n))
+        mk.add_cascade(label=tr("添加标记", "Add Marker"), menu=ch)
+        mk.add_command(label=tr("清除标记", "Clear Markers"), command=lambda: self.mark(None))
+        t.add_cascade(label=tr("标记", "Markers"), menu=mk)
+        t.add_command(label=tr("刷新曲线", "Redraw Trace"), command=lambda: self.v_sb.set(tr("曲线已刷新", "Trace redrawn")))
+        m.add_cascade(label=tr("工具", "Tools"), menu=t)
         h = tk.Menu(m, tearoff=0)
         h.add_command(label=tr("关于", "About"), command=lambda: messagebox.showinfo(tr("关于", "About"), tr("MagCtrl 2.0\n模拟磁场电源控制软件", "MagCtrl 2.0\nSimulated magnet controller")))
         m.add_cascade(label=tr("帮助", "Help"), menu=h)
@@ -224,9 +235,15 @@ class App:
                          xlabel=tr("时间 (s)", "Time (s)"), ylabel="B (mT)", margins=(66, 10, 14, 40), frame_color="#cfc8dc")
         self.plot.legend = True
         self.plot.pack(fill="both", expand=True)
+        self.marks = {"A": 0, "B": 0, "C": 0}
+        self.v_mark = tk.StringVar()
+        self.mark(None)
         self.v_sb = tk.StringVar(value=tr("就绪", "Ready"))
         tk.Label(self.root, textvariable=self.v_sb, bg="#e8e5ef", fg=SUB, anchor="w", font=(F, 9), padx=10).pack(
             side="bottom", fill="x")
+        ml = tk.Label(self.root, textvariable=self.v_mark, bg="#e8e5ef", fg=SUB, anchor="e", font=("Segoe UI", 9), padx=10)
+        ml.place(relx=1.0, rely=1.0, anchor="se")
+        ml.lift()
 
     # ---------- helpers ----------
     def cv(self, mt):
@@ -240,6 +257,13 @@ class App:
         self.lab_unit.config(text=self.unit.get())
         self.v_target.set(f"{self.cv(self.target):g}")
         self.plot.ylabel = f"B ({self.unit.get()})"
+
+    def mark(self, name):
+        if name is None:
+            self.marks = dict.fromkeys(self.marks, 0)
+        else:
+            self.marks[name] += 1
+        self.v_mark.set(tr("标记", "Markers") + "  " + "  ".join(f"{k}={v}" for k, v in self.marks.items()))
 
     def slider_moved(self, v):
         mt = round(float(v) / 5) * 5

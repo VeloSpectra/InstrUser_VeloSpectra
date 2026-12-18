@@ -59,6 +59,7 @@ Double-click a compiled simulator. Each has menus, numerical inputs, graphs, ind
 - The field ramps linearly and oscillates with damping near the target. Stability requires 5 s within ±0.05 mT.
 - Monitor field, current, voltage, coil temperature, sweep, stability, hold, quench and overheating indicators, progress, field trend, dashed target and status. Units include mT, Gs, Oe and T.
 - Check range and rate errors, high-field confirmation above 800 mT, zero confirmation and exit at nonzero field. A simulated quench rapidly decays the field. Reset requires coil temperature below 6 K. Supply overheating freezes the output.
+- Multi-level menu for testing menu commands: Tools > Markers > Add marker > Channel A / B / C adds 1 to that counter, Tools > Markers > Clear markers resets them. The counters are shown at the right of the status bar.
 
 ## Source and rebuilding
 

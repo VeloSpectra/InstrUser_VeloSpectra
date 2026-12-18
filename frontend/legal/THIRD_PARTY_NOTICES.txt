@@ -1,4 +1,4 @@
-# Third-party software and notices for InstrUser_VeloSpectra 1.4.0
+# Third-party software and notices for InstrUser_VeloSpectra 1.4.2
 
 Bilingual release dated December 17, 2026.
 

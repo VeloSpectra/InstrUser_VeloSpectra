@@ -549,4 +549,5 @@ class MenuDesktop(unittest.TestCase):
             return [("Manual",(6,32,106,27),.97)]
         with patch.object(vision,"ocr_boxes",ocr),self.assertRaises(ObjError):
             self.go()
-        self.assertEqual(self.actions,["open","hover"])
+        # 末级点击没有发出：错误的行绝不点击，已展开的两级菜单按 Esc 逐级收起。
+        self.assertEqual(self.actions,["open","hover","esc","esc"])

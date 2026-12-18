@@ -85,7 +85,11 @@ def monitors() -> list[dict]:
 
 
 def _monitor_index(hwnd: int) -> int:
-    h = int(win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST))
+    hmon = win32api.MonitorFromWindow(hwnd, win32con.MONITOR_DEFAULTTONEAREST)
+    if not hmon:
+        # 枚举后窗口可能已被销毁（例如刚关闭的弹窗），按窗口已失效处理，由调用方跳过。
+        raise win32gui.error(1400, "MonitorFromWindow", "窗口句柄已失效")
+    h = int(hmon)
     for m in monitors():
         if m["handle"] == h:
             return m["index"]
@@ -137,6 +141,40 @@ def list_windows() -> list[WinInfo]:
         except Exception:  # 窗口在枚举过程中关闭
             continue
     return out
+
+
+def desktop_mark() -> frozenset:
+    """当前可见的顶层窗口句柄。动作开始前记下，失败后用 intruders 判断期间是否冒出了别的窗口。"""
+    hwnds: list[int] = []
+    win32gui.EnumWindows(lambda h, _: hwnds.append(h) or True, None)
+    return frozenset(h for h in hwnds if win32gui.IsWindowVisible(h))
+
+
+def intruders(mark: frozenset, own_pids) -> list[str]:
+    """mark 之后新出现的、不属于 own_pids 的可见窗口，以及被别的程序抢走的前台窗口。返回便于日志的描述。"""
+    found = {}
+
+    def describe(h):
+        try:
+            _, pid = win32process.GetWindowThreadProcessId(h)
+            if pid in own_pids or not win32gui.IsWindowVisible(h) or win32gui.IsIconic(h) or _cloaked(h):
+                return
+            l, t, r, b = win32gui.GetWindowRect(h)
+            if r - l < 8 or b - t < 8:
+                return
+            found[h] = win32gui.GetWindowText(h).strip()[:40] or _process_name(pid) or win32gui.GetClassName(h)
+        except Exception:  # 窗口在检查过程中关闭
+            return
+
+    for h in desktop_mark() - mark:
+        describe(h)
+    try:
+        front = win32gui.GetForegroundWindow()
+    except Exception:
+        front = 0
+    if front:
+        describe(front)
+    return list(found.values())
 
 
 def process_stamp(pid: int) -> float:

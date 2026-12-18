@@ -33,6 +33,14 @@ class ObjError(Exception):
     """找不到、点不了、读不出、写入校验失败等：流程里走“失败 / 读取失败”出口。"""
 
 
+class ConfirmFailed(ObjError):
+    """输入已写入，但确认按钮没有成功。按钮可能已经点下，不能自动重做。"""
+
+
+class ActionCancelled(ObjError):
+    """点击在发出前被取消，仪器未收到操作。重新定位后可以重试。"""
+
+
 class MenuOccluded(ObjError):
     """菜单遮挡使本次判断不可靠，不作为页面不存在。"""
 
@@ -46,6 +54,10 @@ class DesktopOccluded(ObjError):
 
 class RegionChanged(DesktopOccluded):
     """在同次定位的窗口图与屏幕图之间发生变化，只允许重新定位。"""
+
+
+CANCEL_WAIT = 1.5    # 点击被取消后，鼠标需要连续静止这么多秒才重试
+CANCEL_LIMIT = 20.0  # 每次重试前最多等待的秒数
 
 
 class RefreshInput(Exception):
@@ -139,6 +151,7 @@ class Ctx:
         self.input_plan = None
         self.settings = config.get("settings") or {}
         self.retries = int(num(self.settings.get("retries"), 3))
+        inputq.inputguard.guard.enabled = self.settings.get("block_input", "是") == "是"
         self.threshold = float(self.settings.get("threshold", vision.DEFAULT_THRESHOLD))
         if not 0 <= self.threshold <= 1:
             raise ValueError("默认相似度阈值必须在 0 到 1 之间")
@@ -183,6 +196,9 @@ class Ctx:
         self.menu_state.blocked.add(key)
         self.say("error", f"仪器「{inst['name']}」菜单「{command}」无法确认已收起，"
                  "已禁止本次运行对该仪器发送键鼠操作。请手动收起菜单，核对仪器状态后重新启动。")
+
+    def menu_blocked(self, inst) -> bool:
+        return self._processes.get(inst["id"], inst["id"]) in self.menu_state.blocked
 
     def require_action(self, inst):
         if self._processes.get(inst["id"], inst["id"]) in self.menu_state.blocked:
@@ -435,6 +451,20 @@ class Ctx:
         ctx._passive = True
         return ctx
 
+    def _front_frame(self, hwnd: int, activate: bool = True):
+        """前台截图。截图瞬间焦点被别的窗口抢走时重新置前再截，只读操作，重试没有副作用。持续遮挡不重试。"""
+        retries = max(0, int(getattr(self, "retries", 0)))
+        for attempt in range(retries + 1):
+            try:
+                return capture.grab_window(hwnd, activate or attempt > 0, guard=True)
+            except capture.Covered:
+                raise
+            except capture.DesktopChanged as exc:
+                if attempt >= retries:
+                    raise
+                log.info("截图时窗口失去焦点，重新置前后再截（第 %d 次）：%s", attempt + 1, exc)
+                inputq.sleep(0.3 * (attempt + 1))
+
     def grab(self, hwnd: int):
         """置前并截图；返回 (图像, 截图区域左上角的屏幕坐标)。"""
         inputq.check()
@@ -446,14 +476,14 @@ class Ctx:
                 if img is None:
                     raise ObjError("后台无法读取窗口图像")
                 return img, window.window_rect(hwnd)[:2]
-            img, rect, fg = capture.grab_window(hwnd, True, guard=True)
+            img, rect, fg = self._front_frame(hwnd)
             # 不同窗口可有独立的输入布局。只在前台操作已绑定窗口时复核。
             if fg and self._language and self._language.enabled:
                 _, pid = window.win32process.GetWindowThreadProcessId(hwnd)
                 for owner in self._processes.values():
                     if owner[0] == pid:
                         if self._language.prepare(hwnd, *owner):
-                            img, rect, fg = capture.grab_window(hwnd, False, guard=True)
+                            img, rect, fg = self._front_frame(hwnd, False)
                         break
         except capture.DesktopChanged as e:
             raise DesktopOccluded(e) from e
@@ -830,23 +860,80 @@ class Ctx:
         if self.is_menu(cmd):
             from .menus import run
             return run(self, cmd, inst, navigate)
-        while True:
-            self.action_checkpoint()
-            h, action = self.command_target(cmd, inst, navigate)
-            if self.trace:
-                self.trace.before_send(h)
-            self.check_target(inst, h)
-            if not self.action_checkpoint():
+        for attempt in range(max(0, self.retries) + 1):
+            mark = self.desktop_mark()
+            try:
+                while True:
+                    self.action_checkpoint()
+                    h, action = self.command_target(cmd, inst, navigate)
+                    if self.trace:
+                        self.trace.before_send(h)
+                    self.check_target(inst, h)
+                    if not self.action_checkpoint():
+                        break
+            except ObjError as exc:
+                # 还在定位按钮，什么都没发出。别的程序弹出窗口挡住或抢走前台时，重新置前后再定位。
+                new = self.intruders(mark) if attempt < self.retries else []
+                if not new or self.menu_blocked(inst):
+                    raise
+                self.say("warn", f"命令「{cmd['name']}」定位时出现新窗口「{new[0]}」（{exc}），重新置前后重试（第 {attempt + 1} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
+                continue
+            try:
+                if isinstance(action, str):
+                    inputq.keys(h, action)
+                else:
+                    inputq.click(h, *action)
+                    inputq.move_away(h)
                 break
-        try:
-            if isinstance(action, str):
-                inputq.keys(h, action)
-            else:
-                inputq.click(h, *action)
-                inputq.move_away(h)
-        except inputq.InputError as exc:
-            raise ObjError(str(exc)) from exc
+            except (inputq.Cancelled, inputq.FocusLost) as exc:
+                # 点击或按键尚未发出：等一下，重新定位按钮后再操作，不会造成重复操作。
+                if attempt >= self.retries:
+                    raise ObjError(str(exc)) from exc
+                self.say("warn", f"命令「{cmd['name']}」{exc}，等鼠标静止后重试（第 {attempt + 1} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
+            except inputq.InputError as exc:
+                raise ObjError(str(exc)) from exc
         self.say("info", f"已执行命令「{cmd['name']}」")
+        page = self.page_of(cmd)
+        if page and P(page, "类型", "主页") == "弹窗":
+            self._settle_after_popup(h, inst)
+
+    def _settle_after_popup(self, popup: int, inst: dict, close_wait: float = 2.0, settle: float = 1.5):
+        """弹窗内的命令执行后：弹窗若随之关闭，等它从屏幕上消失、其余窗口画面稳定后再继续。
+
+        关闭动画期间屏幕上仍残留弹窗图像，紧接着截图会把残影当成父页面内容，造成静默读错。
+        按钮没有关闭弹窗（如“应用”）时只等 close_wait 秒，不报错。"""
+        end = time.monotonic() + close_wait
+        while time.monotonic() < end:
+            if not window.win32gui.IsWindow(popup) or not window.win32gui.IsWindowVisible(popup):
+                break
+            inputq.sleep(0.05)
+        else:
+            return
+        try:
+            pid, _ = self.bound_process(inst)
+        except ObjError:
+            return
+        inputq.sleep(0.25)
+        prev, end = None, time.monotonic() + settle
+        while time.monotonic() < end:
+            try:
+                frames = []
+                for w in window.process_windows(pid):
+                    if self._is_panel(w.hwnd):
+                        continue
+                    img = capture.grab_window(w.hwnd, False)[0]
+                    frames.append((w.hwnd, hash(img.tobytes()) if img is not None else None))
+                sig = tuple(frames)
+            except (window.win32gui.error, OSError, RuntimeError, ObjError, capture.DesktopChanged,
+                    capture.mss.exception.ScreenShotError):
+                sig = None
+            if sig is not None and sig == prev:
+                return
+            prev = sig
+            inputq.sleep(0.1)
+        log.info("弹窗关闭后 %.1f 秒内画面仍在变化，继续执行", settle)
 
     def _locate_box(self, o: dict, inst: dict, pos_field: str):
         # 光标闪烁或读数刷新可能会落在两份图之间。重取整个定位结果，不重放点击或写入。
@@ -907,24 +994,68 @@ class Ctx:
 
     def output_steps(self, o, inst):
         from .controls import series_steps
+        src = None
         if P(o, "回读来源"):
             src, owner = self.get(P(o, "回读来源"), "input")
             if owner is not inst:
                 raise ObjError("回读来源不属于当前仪器")
-            return (yield from series_steps(self, o, inst, source=src))
+        # 回读输出与普通输出一样按全局重试次数重读，例如弹窗刚关闭、页面暂未稳定时。
         for k in range(max(0, self.retries) + 1):
             try:
-                return (yield from series_steps(self, o, inst))
+                return (yield from series_steps(self, o, inst, source=src))
             except ObjError as exc:
                 if k >= self.retries:
                     raise
                 self.say("warn", f"读取「{o['name']}」失败：{exc}")
                 yield 0.7
 
+    def desktop_mark(self):
+        """动作开始前的桌面状态：(可见窗口, 时间)。只在流程运行时记录。"""
+        if not getattr(self, "_running", False):
+            return None
+        try:
+            from .desktopwatch import watch
+            watch.start()
+            return window.desktop_mark(), time.monotonic()
+        except Exception:  # noqa: BLE001  枚举失败时不做新窗口判断
+            return None
+
+    def intruders(self, mark) -> list[str]:
+        """mark 之后是否有别的程序的窗口冒出来或抢走前台。本工程各仪器自己的窗口（弹窗、菜单）不算。"""
+        # 只在流程运行时判断。界面上的单次对象测试由人看着，失败就直接报给人。
+        if mark is None or not getattr(self, "_running", False):
+            return []
+        import os
+        own = {os.getpid(), *(pid for pid, _ in getattr(self, "_processes", {}).values())}
+        try:
+            from .desktopwatch import watch
+            # 一闪而过的窗口事后枚举不到，靠前台切换记录补上。
+            return window.intruders(mark[0], own) or watch.since(mark[1], own)
+        except Exception:  # noqa: BLE001
+            return []
+
     def write_input(self, o, inst, value, verify=True):
         self.require_action(inst)
         from .controls import write_control
-        return write_control(self, o, inst, value, verify)
+        for attempt in range(max(0, self.retries) + 1):
+            mark = self.desktop_mark()
+            try:
+                return write_control(self, o, inst, value, verify)
+            except ActionCancelled as exc:
+                # 第一下点击或拖动没有发出，或键入中途失去焦点。整个写入从头重做，输入框会先清空。
+                if attempt >= self.retries:
+                    raise
+                self.say("warn", f"设置「{o['name']}」{exc}，等鼠标静止后重试（第 {attempt + 1} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
+            except (ConfirmFailed, RefreshInput):
+                raise
+            except ObjError as exc:
+                # 写入期间别的程序弹出窗口或抢走了前台。写入的是绝对值，从头重做是安全的。
+                new = self.intruders(mark) if attempt < self.retries else []
+                if not new or self.menu_blocked(inst):
+                    raise
+                self.say("warn", f"设置「{o['name']}」时出现新窗口「{new[0]}」（{exc}），重新置前后重试（第 {attempt + 1} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
 
     def read_curve(self, o: dict, inst: dict) -> dict:
         """读谱图里的 x-y 曲线：按坐标刻度（OCR 自动读，或手动填写的范围）把曲线颜色的像素换算成数值。

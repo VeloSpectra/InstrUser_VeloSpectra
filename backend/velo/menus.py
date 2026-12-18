@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """逐级重放菜单路径。中间步骤只能展开，最终动作永不自动重发。"""
 from dataclasses import dataclass
+import contextlib
 import math
 import time
 
@@ -9,7 +10,7 @@ import numpy as np
 import win32gui
 
 from . import capture, inputq, vision, window
-from .objects import MenuOccluded, ObjError, P
+from .objects import CANCEL_LIMIT, CANCEL_WAIT, MenuOccluded, ObjError, P
 from .vision import same_content
 
 
@@ -517,7 +518,14 @@ class Session(PanelSession):
                     waypoint = None
         self.check()
         self.final_started = final
-        inputq.menu_action(self.hwnd, point, action, panel.handle, guard, self.check, waypoint)
+        dispatched = []
+        try:
+            inputq.menu_action(self.hwnd, point, action, panel.handle, guard, self.check, waypoint,
+                               on_commit=lambda: dispatched.append(1))
+        except BaseException:
+            if final and not dispatched:
+                self.final_started = False      # 末级点击没有发出，菜单确认收起后可以从入口重来
+            raise
         self.sent = final
         return point
 
@@ -728,16 +736,59 @@ def manual_capture(ctx, cmd, inst, delay):
                 warning="请确认截取的是本级菜单，标定后手动收起菜单。")
 
 
+def gone_after_intrusion(ctx, session, hwnd, mark):
+    """别的程序弹出窗口把菜单顶掉后，确认独立菜单窗口确实都不在了。
+
+    只在期间确有别的程序的窗口出现、且末级点击没有发出时使用。窗口内嵌的菜单无法这样确认。
+    """
+    if session.sent or session.final_started or session.initial_windows is None or not hwnd:
+        return False
+    if not (hasattr(ctx, "intruders") and ctx.intruders(mark)):
+        return False
+    if any(not panel.handle for panel in session.stack):
+        return False
+    def gone():
+        current = inputq.visible_menus(hwnd)
+        return all(session.initial_windows.get(handle) == stamp for handle, stamp in current.items())
+
+    errors = (ObjError, inputq.InputError, win32gui.error, capture.win32ui.error, OSError, RuntimeError, cv2.error)
+    # 抢前台的窗口可能还没走。最多等约 3 秒，前台回到仪器后再复核。
+    for wait in (.3, .5, .7, .7, .7):
+        try:
+            inputq.sleep(wait)
+            if gone():
+                return True
+            if win32gui.GetForegroundWindow() != hwnd and not window.activate(hwnd):
+                continue
+            inputq.sleep(.3)
+            if gone():
+                return True
+            # 第一次收尾时前台不在仪器上，没能复核。现在前台已回到仪器，按原有规则再复核一次：
+            # 只有确认还是自己展开的那个菜单、内容没变，才对它按 Esc。
+            session.dismissed = False
+            if session.dismiss(verify_content=True) and gone():
+                return True
+        except inputq.Aborted:
+            raise
+        except errors:
+            continue
+    return False
+
+
 def run(ctx, cmd, inst, navigate=True, *, mode="run", capture_index=None):
     """执行或测试一条菜单命令。被监控或暂停打断时收起菜单并从入口重来，失败时确认菜单是否已收起。"""
     if mode not in ("capture", "run", "preview") or (mode == "capture") != (capture_index is not None):
         raise ObjError("菜单操作请求无效")
     validate(cmd, capture_index)
+    attempt = 0
     while True:
+        mark = ctx.desktop_mark() if mode == "run" and hasattr(ctx, "desktop_mark") else None
         session = Session(ctx, cmd, inst)
         try:
             try:
-                result = session.execute(navigate, mode, capture_index)
+                # 菜单展开期间用户点别处会把菜单关掉，执行时始终屏蔽用户输入，不受设置开关影响。
+                with inputq.guarded(inputq.inputguard.OPEN_LIMIT, force=True) if mode == "run" else contextlib.nullcontext():
+                    result = session.execute(navigate, mode, capture_index)
                 if mode == "capture" and not result["separate"]:
                     # 未标定的内嵌选区尚不能证明点击后出现的是菜单，交还焦点，不盲发 Esc。
                     result["warning"] = "若菜单未随焦点切换收起，请在下次截取前手动关闭。"
@@ -752,13 +803,25 @@ def run(ctx, cmd, inst, navigate=True, *, mode="run", capture_index=None):
                 ctx.say("info", "监控或暂停结束，重新定位菜单入口")
         except (ObjError, inputq.InputError, win32gui.error, capture.win32ui.error, OSError, RuntimeError,
                 ValueError, cv2.error) as exc:
+            closed = mode == "run" and not session.blocked and session.initial_windows is None   # 菜单从未展开
             if mode == "run" and not session.blocked and session.initial_windows is not None:
                 try:
                     closed = not session.final_started and session.dismiss()
                 except (ObjError, inputq.InputError, win32gui.error, OSError, RuntimeError, cv2.error):
                     closed = False
+                if not closed and all(step.get("separate") for step in cmd.get("steps") or [{}]) \
+                        and gone_after_intrusion(ctx, session, getattr(session, "hwnd", 0), mark):
+                    closed = True
                 if not closed:
                     session.block()
+            retries = max(0, int(getattr(ctx, "retries", 0)))
+            new = ctx.intruders(mark) if closed and mark is not None and attempt < retries else []
+            if closed and not session.final_started and (isinstance(exc, inputq.InputError) or new) and attempt < retries:
+                # 键鼠被打断或被新窗口顶掉，末级点击没有发出，菜单已确认收起：等鼠标静止后从入口重来。
+                attempt += 1
+                ctx.say("warn", f"菜单「{cmd['name']}」{'出现新窗口「' + new[0] + '」，' if new else ''}{exc}，等鼠标静止后重试（第 {attempt} 次）")
+                inputq.wait_quiet(CANCEL_WAIT, CANCEL_LIMIT)
+                continue
             elif mode != "run" and not session.waiting and session.stack and not session.dismissed:
                 try:
                     session.dismiss()

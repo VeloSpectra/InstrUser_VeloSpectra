@@ -6,6 +6,9 @@
     "test": "node --test --test-concurrency=1 \"backend/tests/test_*.cjs\""
   },
   "devDependencies": {
-    "jsdom": "26.1.0"
+    "jsdom": "^26.1.0"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

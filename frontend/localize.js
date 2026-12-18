@@ -84,7 +84,7 @@
     choice=result.choice;
     locale=result.language;
     document.documentElement.lang=locale;
-    document.title=translate('InstrUser_VeloSpectra 1.4.0 · 仪器自动化配置');
+    document.title=translate('InstrUser_VeloSpectra 1.4.2 · 仪器自动化配置');
     const notices=document.getElementById('noticesLink');
     if(notices)notices.href='legal/THIRD_PARTY_NOTICES'+(locale==='zh-CN'?'.zh-CN':'')+'.txt';
     const preview=document.querySelector('#aboutApp iframe');

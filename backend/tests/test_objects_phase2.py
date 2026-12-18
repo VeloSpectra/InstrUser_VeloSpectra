@@ -661,7 +661,10 @@ class ObjectTests(unittest.TestCase):
         self.assertEqual(self.sent, [(1370,275)])
 
     def test_custom_menu_reject_covered_point(self):
-        self.assertRaisesRegex(inputq.InputError, "目标发生变化", self.simulate_detached, covered=True)
+        # 点击点被遮挡不是鼠标被移开，不原地重试。全程只发出展开的那一下。
+        with patch.object(inputq, "wait_quiet") as quiet:
+            self.assertRaisesRegex(inputq.InputError, "目标发生变化", self.simulate_detached, covered=True)
+        quiet.assert_not_called()
         self.assertEqual(self.sent, [(1370,275)])
 
     def test_dropdown_no_fallback(self):

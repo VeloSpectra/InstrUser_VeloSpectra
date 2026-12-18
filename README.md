@@ -1,17 +1,17 @@
-# InstrUser_VeloSpectra 1.4.0
+# InstrUser_VeloSpectra 1.4.2
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Download 1.4.0](https://github.com/VeloSpectra/InstrUser_VeloSpectra/releases/tag/v1.4.0) · [Watch the three-instrument demo (Chinese)](https://www.bilibili.com/video/BV1eNUbzGEFf/)
+[Download 1.4.2](https://github.com/VeloSpectra/InstrUser_VeloSpectra/releases/tag/v1.4.2) · [Watch the three-instrument demo (Chinese)](https://www.bilibili.com/video/BV1eNUbzGEFf/)
 
-**Version 1.4.0** supports English and Simplified Chinese in the same executable. Use the top bar to switch instantly or select System default in Settings. The display language is independent of saved projects. Recheck calibration if the target instrument window changes language. To update translations, edit both JSON catalogs in frontend/locales and run `python backend/tools/languages.py`.
+**Version 1.4.2** supports English and Simplified Chinese in the same executable. Use the top bar to switch instantly or select System default in Settings. The display language is independent of saved projects. Recheck calibration if the target instrument window changes language. To update translations, edit both JSON catalogs in frontend/locales and run `python backend/tools/languages.py`.
 
 Control Windows instrument software through screenshots, local OCR, image matching and visual workflows. For example, move a stage to several positions, verify each position and collect spectra and beam peaks. Define objects and wire blocks manually, or give screenshots and requirements to an assistant using the [project generation guide](create-instruser-velospectra-project/SKILL.md). Inspect the generated JSON in the desktop application before running it.
 
 **Start with a simulator.** Confirm window identity, readings, actions and the emergency shortcut. New projects use **Ctrl+Q**.
 
-- [User guide](InstrUser_VeloSpectra%20User%20Guide.md) and [importable examples](examples/InstrUser_VeloSpectra-1.4.0-Examples-en-US.json)
-- [Five simulators](virtual%20instruments/README.md), [backend and API](backend/README.md) and [release notes](docs/InstrUser_VeloSpectra-1.4.0.md)
+- [User guide](InstrUser_VeloSpectra%20User%20Guide.md) and [importable examples](examples/InstrUser_VeloSpectra-1.4.2-Examples-en-US.json)
+- [Five simulators](virtual%20instruments/README.md), [backend and API](backend/README.md) and [release notes](docs/InstrUser_VeloSpectra-1.4.2.md)
 
 ## Windows packages
 

@@ -1,4 +1,4 @@
-# InstrUser_VeloSpectra 1.4.0 第三方软件与授权声明
+# InstrUser_VeloSpectra 1.4.2 第三方软件与授权声明
 
 2026-12-16
 

@@ -9,8 +9,10 @@
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import ctypes.wintypes as wt
+import functools
 import logging
 import threading
 import time
@@ -22,7 +24,7 @@ import win32con
 import win32gui
 import win32process
 
-from . import window
+from . import inputguard, window
 
 log = logging.getLogger("velo.input")
 user32 = ctypes.windll.user32
@@ -41,6 +43,40 @@ class InputError(Exception):
     """动作无法安全执行（窗口切不到前台、点击点被其它窗口挡住等）。"""
 
 
+class Cancelled(InputError):
+    """点击或拖动在发出任何鼠标事件之前被取消（前台或鼠标被动过、点击点被挡住）。仪器没有收到操作，重新定位后可以重试。"""
+
+
+class MenuCancelled(InputError):
+    """已展开的菜单或列表内的点击在发出前被取消。菜单仍需复核，只能由展开它的代码决定是否原地再点。
+
+    moved 为真表示唯一的原因是鼠标被移开了，菜单和目标窗口本身没有变化。
+    """
+    moved = False
+
+
+class FocusLost(InputError):
+    """按键发出前发现目标窗口失去焦点。这一次按键没有发出。"""
+
+
+@contextlib.contextmanager
+def guarded(limit: float = inputguard.LIMIT, force: bool = False):
+    """在这段动作期间屏蔽用户的鼠标键盘（设置里可关闭，force 时不受设置影响）。急停热键仍然有效。"""
+    inputguard.guard.acquire(limit, force)
+    try:
+        yield
+    finally:
+        inputguard.guard.release()
+
+
+def _guarded(fn):
+    @functools.wraps(fn)
+    def wrapper(*a, **kw):
+        with _lock, guarded():
+            return fn(*a, **kw)
+    return wrapper
+
+
 def reset() -> None:
     if not emergency.is_set():
         estop.clear()
@@ -55,6 +91,16 @@ def sleep(sec: float) -> None:
     """可被急停打断的等待。"""
     if emergency.is_set() or estop.wait(max(0.0, sec)):
         raise Aborted("已急停")
+
+def wait_quiet(quiet: float, limit: float) -> None:
+    """等鼠标连续 quiet 秒不动再返回，最多等 limit 秒。可被急停打断。用于点击被人为干扰后的重试。"""
+    end = time.monotonic() + max(quiet, limit)
+    last, since = win32api.GetCursorPos(), time.monotonic()
+    while time.monotonic() - since < quiet and time.monotonic() < end:
+        sleep(0.1)
+        now = win32api.GetCursorPos()
+        if now != last:
+            last, since = now, time.monotonic()
 
 # ---------------------------------------------------------------- 底层事件
 
@@ -99,19 +145,19 @@ EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2D, 0x2E}
 def _key(vk: int, up: bool = False) -> INPUT:
     i = INPUT(type=1)
     flags = (KEYEVENTF_KEYUP if up else 0) | (KEYEVENTF_EXTENDEDKEY if vk in EXTENDED else 0)
-    i.u.ki = KEYBDINPUT(vk, user32.MapVirtualKeyW(vk, 0), flags, 0, 0)
+    i.u.ki = KEYBDINPUT(vk, user32.MapVirtualKeyW(vk, 0), flags, 0, inputguard.MAGIC)
     return i
 
 
 def _uni(ch: int, up: bool = False) -> INPUT:
     i = INPUT(type=1)
-    i.u.ki = KEYBDINPUT(0, ch, KEYEVENTF_UNICODE | (KEYEVENTF_KEYUP if up else 0), 0, 0)
+    i.u.ki = KEYBDINPUT(0, ch, KEYEVENTF_UNICODE | (KEYEVENTF_KEYUP if up else 0), 0, inputguard.MAGIC)
     return i
 
 
 def _mouse(flag: int) -> INPUT:
     i = INPUT(type=0)
-    i.u.mi = MOUSEINPUT(0, 0, 0, flag, 0, 0)
+    i.u.mi = MOUSEINPUT(0, 0, 0, flag, 0, inputguard.MAGIC)
     return i
 
 
@@ -286,6 +332,22 @@ def _ensure_front(hwnd: int) -> None:
 def click(hwnd: int, x: int, y: int, how: str = "单击", hold_ms: int = 800,
           menu: int | None = None, *, stamp=None, before_commit=None) -> None:
     """在屏幕坐标 (x, y) 点击。how：单击 / 双击 / 右键。"""
+    sent = []
+    try:
+        _click(hwnd, x, y, how, hold_ms, menu, stamp, before_commit, sent)
+    except (Cancelled, MenuCancelled):
+        raise
+    except InputError as exc:
+        if sent:
+            raise
+        # 菜单内的点击依赖已展开的菜单链，上层不能重新定位后重试。
+        cancelled = (MenuCancelled if menu else Cancelled)(str(exc))
+        cancelled.moved = getattr(exc, "moved", False)
+        raise cancelled from exc
+
+
+@_guarded
+def _click(hwnd, x, y, how, hold_ms, menu, stamp, before_commit, sent) -> None:
     with _lock:
         check()
         if menu:
@@ -303,16 +365,20 @@ def click(hwnd: int, x: int, y: int, how: str = "单击", hold_ms: int = 800,
 
         def verify_target():
             check()
-            if (win32gui.GetForegroundWindow() not in (hwnd, menu or hwnd) or win32api.GetCursorPos() != (x, y)
-                    or (menu and not menu_valid(menu, hwnd, stamp))
-                    or not _click_target(win32gui.WindowFromPoint((x, y)), hwnd, menu)):
-                raise InputError("点击前目标发生变化，已取消点击")
+            intact = not (win32gui.GetForegroundWindow() not in (hwnd, menu or hwnd)
+                          or (menu and not menu_valid(menu, hwnd, stamp))
+                          or not _click_target(win32gui.WindowFromPoint((x, y)), hwnd, menu))
+            if not intact or win32api.GetCursorPos() != (x, y):
+                exc = InputError("点击前目标发生变化，已取消点击")
+                exc.moved = intact
+                raise exc
 
         for k in range(2 if how == "双击" else 1):
             verify_target()
             if k == 0 and before_commit is not None:
                 before_commit()
                 verify_target()
+            sent.append(k)
             if how == "长按":
                 _send(_mouse(down))
                 try:
@@ -332,8 +398,21 @@ def click(hwnd: int, x: int, y: int, how: str = "单击", hold_ms: int = 800,
 
 
 def drag(hwnd: int, start: tuple[int, int], end: tuple[int, int], *, before_press) -> None:
-    """按住左键拖动滑块。按下后即使急停或窗口变化，也必须释放按键。"""
-    with _lock:
+    """按住左键拖动滑块。按下前被取消时抛 Cancelled，可以重新定位后重试。"""
+    pressed = []
+    try:
+        _drag(hwnd, start, end, before_press, pressed)
+    except Cancelled:
+        raise
+    except InputError as exc:
+        if pressed:
+            raise
+        raise Cancelled(str(exc)) from exc
+
+
+def _drag(hwnd, start, end, before_press, pressed) -> None:
+    """按下后即使急停或窗口变化，也必须释放按键。按住鼠标期间用户一动就会带偏滑块，所以始终屏蔽用户输入。"""
+    with _lock, guarded(inputguard.MAX_LIMIT, force=True):
         check()
         _ensure_front(hwnd)
         bounds = window.window_rect(hwnd)
@@ -358,6 +437,7 @@ def drag(hwnd: int, start: tuple[int, int], end: tuple[int, int], *, before_pres
         verify(end)
         verify(start, cursor=True)
         down, up = MOUSE["left"]
+        pressed.append(1)
         _send(_mouse(down))
         try:
             sleep(.035)
@@ -394,25 +474,27 @@ def move_away(hwnd: int) -> None:
             pass
 
 
+@_guarded
 def keys(hwnd: int, *names: str) -> None:
     """依次按键。名称见 VK；"shift+home" 这种写法表示组合键。"""
     with _lock:
         for name in names:
             check()
             if win32gui.GetForegroundWindow() != hwnd:
-                raise InputError("输入期间目标窗口失去焦点")
+                raise FocusLost("输入期间目标窗口失去焦点")
             parts = [VK[p] for p in name.lower().split("+")]
             _send(*[_key(v) for v in parts], *[_key(v, True) for v in reversed(parts)])
             time.sleep(0.04)
 
 
+@_guarded
 def type_text(hwnd: int, text: str) -> None:
     """按 Unicode 字符键入（不受输入法和键盘布局影响）。"""
     with _lock:
         for ch in text:
             check()
             if win32gui.GetForegroundWindow() != hwnd:
-                raise InputError("输入期间目标窗口失去焦点")
+                raise FocusLost("输入期间目标窗口失去焦点")
             _send(_uni(ord(ch)), _uni(ord(ch), True))
             time.sleep(0.02)
 
@@ -573,6 +655,12 @@ class Hotkey:
             return
         self.stop()
         self.combo, self.error = combo, None
+        try:
+            # 屏蔽用户输入期间系统热键收不到按键，由屏蔽钩子自己识别同一个组合键。
+            inputguard.guard.hotkey = parse_hotkey(combo)
+            inputguard.guard.on_hotkey = self._pressed
+        except ValueError:
+            inputguard.guard.hotkey = None
         ready = threading.Event()
         self._thread = threading.Thread(target=self._run, args=(combo, ready), daemon=True, name="hotkey")
         self._thread.start()
@@ -584,6 +672,14 @@ class Hotkey:
             user32.PostThreadMessageW(self._tid, win32con.WM_QUIT, 0, 0)
             self._thread.join(1)
         self._thread = None
+
+    def _pressed(self) -> None:
+        emergency.set()
+        estop.set()
+        try:
+            self.on_press()
+        except Exception:
+            log.exception("急停处理出错")
 
     def _run(self, combo: str, ready: threading.Event) -> None:
         """热键线程：注册全局急停热键并等待按下。按下后置位急停标志并调用回调。"""
@@ -604,12 +700,7 @@ class Hotkey:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
                 if msg.message == win32con.WM_HOTKEY:
                     log.warning("按下急停热键 %s", combo)
-                    emergency.set()
-                    estop.set()
-                    try:
-                        self.on_press()
-                    except Exception:
-                        log.exception("急停处理出错")
+                    self._pressed()
         finally:
             user32.UnregisterHotKey(None, 1)
 
@@ -625,7 +716,8 @@ def keep_awake(on: bool) -> None:
     ctypes.windll.kernel32.SetThreadExecutionState(ctypes.c_uint32(flags))
 
 
-def menu_action(hwnd, point, how, menu, guard, checkpoint, waypoint=None):
+@_guarded
+def menu_action(hwnd, point, how, menu, guard, checkpoint, waypoint=None, on_commit=None):
     """在同一次操作内检查当前菜单链。禁止激活父窗口或移开鼠标。"""
     with _lock:
         committed = False
@@ -658,4 +750,6 @@ def menu_action(hwnd, point, how, menu, guard, checkpoint, waypoint=None):
             if how != "悬停":
                 # 第一下已发出后只检查停止和目标，不能因监控请求重放双击。
                 committed = True
+                if on_commit is not None:
+                    on_commit()     # 从这里起点击可能已经生效，调用方不得重试
                 _send(_mouse(down), _mouse(up))
