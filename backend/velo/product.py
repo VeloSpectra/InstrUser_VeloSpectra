@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 APP_NAME = "InstrUser_VeloSpectra"
-VERSION = "1.4.0"
+VERSION = "1.4.2"
 LICENSE_ID = "GPL-3.0-only"
 TITLE = f"{APP_NAME} {VERSION} · 仪器自动化配置"
 LEGACY_TITLE = "VeloSpectra 1.2.24 · 仪器自动化配置"
