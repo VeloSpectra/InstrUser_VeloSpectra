@@ -794,7 +794,8 @@ def restrict_menu(image, origin, area):
 
 def option_rects(image, tpl, value, threshold):
     if tpl is None:
-        return [rect for name, rect, conf in vision.ocr_boxes(image, 2.0)
+        words = vision.ocr_boxes(image, 2.0)
+        return [rect for name, rect, conf in (vision.option_rows(words) if " " in value else words)
                 if name.strip() == value and conf >= 0.6]
     score, rect, _ = vision.match_multiscale(image, tpl, threshold)
     if not rect or score < threshold:
