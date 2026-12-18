@@ -12,7 +12,7 @@ from tkinter import messagebox
 
 from PIL import ImageGrab
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else "shots"
+OUT = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] != "--lang" else "shots"
 os.makedirs(OUT, exist_ok=True)
 popups = []
 
@@ -29,6 +29,7 @@ for k in ("showinfo", "showwarning", "showerror"):
 messagebox.askyesno = fake("askyesno", True)
 
 import common  # noqa: E402
+from common import tr, is_english
 common.init_dpi()
 results = []
 
@@ -84,10 +85,10 @@ def spectro(mod, a):
     yield 0.1, lambda: a.start(True)
     yield 2.0, lambda: check("spectro: continuous scans", a.scans >= 5, f"scans={a.scans}")
     yield 0.1, lambda: check("spectro: peak result", a.res["peak_wl"].get() != "---", a.res["peak_wl"].get())
-    yield 0.1, lambda: (a.v_mode.set("Absorbance (AU)"), a.mode_changed())
+    yield 0.1, lambda: (a.v_mode.set(tr("吸光度 (AU)","Absorbance (AU)")), a.mode_changed())
     yield 1.0, lambda: check("spectro: absorbance peak near 520 nm", abs(float(a.res["peak_wl"].get()) - 520) < 25,
                              a.res["peak_wl"].get())
-    yield 0.1, lambda: (a.v_mode.set("Scope (counts)"), a.mode_changed(), a.v_src.set("Hg-Ar"))
+    yield 0.1, lambda: (a.v_mode.set(tr("计数模式 (counts)","Scope (counts)")), a.mode_changed(), a.v_src.set("Hg-Ar"))
     yield 1.0, lambda: check("spectro: Hg line 435.8 nm", abs(float(a.res["peak_wl"].get()) - 435.8) < 3, a.res["peak_wl"].get())
     yield 0.1, lambda: a.sim_sat()
     yield 1.0, lambda: check("spectro: saturation lamp", a.led_sat.state)
@@ -102,7 +103,7 @@ def beam(mod, a):
     yield 0.1, lambda: (a.v_exp_in.set("999"), a.set_exp())
     yield 0.1, lambda: check("beam: exposure range error", popups and popups[-1][0] == "showerror")
     yield 0.1, lambda: a.sim_laser()
-    yield 1.0, lambda: check("beam: spot lost", a.led_lost.state and any(p[1] == "光斑丢失" for p in popups))
+    yield 1.0, lambda: check("beam: spot lost", a.led_lost.state and any(p[1] == tr("光斑丢失", "Beam Lost") for p in popups))
     yield 0.1, lambda: a.sim_laser()
     yield 1.0, lambda: None
 
@@ -124,7 +125,7 @@ def motion(mod, a):
     yield 1.0, lambda: check("motion: relative move", [round(a.ax[n].pos, 4) for n in "XYZ"] == [1.5, 2, 0.25],
                              [a.ax[n].pos for n in "XYZ"])
     yield 0.1, lambda: (a.tgt["X"].set("500"), a.move())
-    yield 0.1, lambda: check("motion: soft limit error", popups[-1][1] == "超出软限位", popups[-1][1])
+    yield 0.1, lambda: check("motion: soft limit error", popups[-1][1] == tr("超出软限位", "Soft Limit Exceeded"), popups[-1][1])
     yield 0.1, lambda: (a.mode.set("abs"), a.mode_changed(), a.tgt["X"].set("40"), a.tgt["Y"].set("60"), a.move())
     yield 1.0, lambda: None
 
@@ -134,7 +135,7 @@ def cryo(mod, a):
     a.last = mod.time.time()
     yield 0.1, lambda: (a.v_sp.set("999"), a.set_sp())
     yield 0.1, lambda: check("cryo: setpoint out of range", popups and "E-03" in popups[-1][1])
-    yield 0.1, lambda: (a.v_sp.set("40"), a.set_sp(), a.v_range.set("High"), a.v_rate.set("20"), a.run())
+    yield 0.1, lambda: (a.v_sp.set("40"), a.set_sp(), a.v_range.set(tr("高","High")), a.v_rate.set("20"), a.run())
     yield 8.0, lambda: check("cryo: heating ramp", a.T > 30, f"T={a.T:.2f}")
     yield 30.0, lambda: check("cryo: stable at 40", a.leds["stable"].state and abs(a.T - 40) < 0.1, f"T={a.T:.3f}")
     yield 0.1, lambda: (a.v_sp.set("-50"), a.set_sp())
@@ -145,7 +146,7 @@ def magnet(mod, a):
     speedup(mod, 5)
     a.last = mod.time.time()
     yield 0.1, lambda: (a.v_target.set("2000"), a.go())
-    yield 0.1, lambda: check("magnet: out of range", popups and popups[-1][1] == "超出范围")
+    yield 0.1, lambda: check("magnet: out of range", popups and popups[-1][1] == tr("超出范围", "Out of Range"))
     yield 0.1, lambda: (a.v_target.set("300"), a.v_rate.set("50"), a.go())
     yield 0.5, lambda: check("magnet: ramping", a.state == "ramping" and 0 < a.B < 300, f"B={a.B:.2f}")
     yield 5.0, lambda: check("magnet: stable at 300", a.state == "idle" and abs(a.B - 300) < 0.05,
